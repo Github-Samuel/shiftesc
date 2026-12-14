@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn only_real_full_paths_are_shown() {
         assert!(real_path("notepad.exe").is_err());
-        assert!(real_path(r"C:\no\such\file-taskman-test.exe").is_err());
+        assert!(real_path(r"C:\no\such\file-shiftesc-test.exe").is_err());
         assert!(real_path("").is_err());
         let me = std::env::current_exe().unwrap();
         assert!(real_path(&me.to_string_lossy()).is_ok());

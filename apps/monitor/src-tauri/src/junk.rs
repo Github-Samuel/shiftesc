@@ -398,7 +398,7 @@ pub fn watcher(app: AppHandle, state: ScheduleState) {
             store::save(&app, "junk-last", &now);
             let bytes: u64 = clean(&schedule.ids, &normalize(schedule.exclude)).iter().map(|j| j.bytes).sum();
             if bytes > 0 {
-                let _ = app.notification().builder().title("Disk cleaned").body(format!("Taskman deleted {} of leftover files.", size_text(bytes))).show();
+                let _ = app.notification().builder().title("Disk cleaned").body(format!("ShiftEsc deleted {} of leftover files.", size_text(bytes))).show();
                 let _ = app.emit("junk-cleaned", bytes);
             }
         }

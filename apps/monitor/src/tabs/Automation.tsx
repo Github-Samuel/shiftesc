@@ -84,7 +84,7 @@ export function Automation() {
             <h2>Game mode is {game().active ? 'on' : 'off'}</h2>
             <p>
               <Show when={game().active} fallback="Freezes the apps you pick so a game gets the whole machine, then brings them back exactly where they were.">
-                {game().suspended} processes are frozen{game().game ? ` because ${appName(game().game)} is running` : ''}. They resume when it ends, or if Taskman closes.
+                {game().suspended} processes are frozen{game().game ? ` because ${appName(game().game)} is running` : ''}. They resume when it ends, or if ShiftEsc closes.
               </Show>
             </p>
           </div>
@@ -147,7 +147,7 @@ export function Automation() {
             <Alert id="gpuTemp" what="Graphics card" unit="°C" about="Its temperature as the driver reports it." />
           </Show>
         </div>
-        <p class="hint after">Alerts arrive as Windows notifications, also while Taskman is minimized or in the tray. Each stays quiet for five minutes after it fires.</p>
+        <p class="hint after">Alerts arrive as Windows notifications, also while ShiftEsc is minimized or in the tray. Each stays quiet for five minutes after it fires.</p>
 
         <h3 class="section">Always keep in efficiency mode</h3>
         <div class="group">

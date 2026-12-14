@@ -131,7 +131,7 @@ pub fn uninstall_program(id: String) -> Result<(), String> {
     // Any program can write this user's list without asking. Run with administrator rights,
     // a command from it would be a way for that program to gain them.
     if place == "user" && crate::system::elevated() {
-        return Err("It is installed for your account only. Start Taskman without administrator rights to remove it.".into());
+        return Err("It is installed for your account only. Start ShiftEsc without administrator rights to remove it.".into());
     }
     let key = open(place).and_then(|list| list.open_subkey(entry).ok()).ok_or("It is no longer installed.")?;
     let run = command(&key, entry);

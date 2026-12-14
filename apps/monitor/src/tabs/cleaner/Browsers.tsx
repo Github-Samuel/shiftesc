@@ -122,7 +122,7 @@ export function Browsers() {
         <Show when={found.latest && !found.latest.length}>
           <div class="empty inline">
             <h3>No browser found</h3>
-            <p>Taskman knows Chrome, Edge, Brave, Vivaldi, Opera, Opera GX and Firefox.</p>
+            <p>ShiftEsc knows Chrome, Edge, Brave, Vivaldi, Opera, Opera GX and Firefox.</p>
           </div>
         </Show>
 
@@ -159,7 +159,7 @@ export function Browsers() {
                     <div class="opt off-note">
                       <span class="opt-text">
                         <span>
-                          History and the download list of {b.name} are stored together with its bookmarks, so Taskman leaves them alone. Clear them from {b.name}’s own settings.
+                          History and the download list of {b.name} are stored together with its bookmarks, so ShiftEsc leaves them alone. Clear them from {b.name}’s own settings.
                         </span>
                       </span>
                     </div>

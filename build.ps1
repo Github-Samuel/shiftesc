@@ -1,5 +1,5 @@
 # Builds the Helm apps. Rust here uses the GNU toolchain, so MinGW (WinLibs) must be on PATH.
-#   .\build.ps1                  release builds of both -> target\release\helm.exe, taskman.exe
+#   .\build.ps1                  release builds of both -> target\release\helm.exe, shiftesc.exe
 #   .\build.ps1 files            just the file manager
 #   .\build.ps1 monitor          just the task manager
 #   .\build.ps1 files -Dev       run one app with hot reload

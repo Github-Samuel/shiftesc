@@ -45,7 +45,7 @@ export interface Settings {
   theme: 'dark' | 'light' | 'system'
   rate: number
   onTop: boolean
-  /** The close button hides the window and leaves Taskman in the tray. */
+  /** The close button hides the window and leaves ShiftEsc in the tray. */
   closeToTray: boolean
   /** Ask before ending a single process too. Groups and trees always ask. */
   confirmEnd: boolean
@@ -87,7 +87,7 @@ export interface Settings {
   }
 }
 
-const KEY = 'taskman-settings'
+const KEY = 'shiftesc-settings'
 
 const defaults = (): Settings => ({
   theme: 'dark',

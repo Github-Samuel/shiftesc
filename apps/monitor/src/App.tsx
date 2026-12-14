@@ -116,12 +116,11 @@ export function App() {
       <aside class="side">
         <div class="brand" data-tauri-drag-region>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-            <rect x="1.5" y="10.5" width="3.4" height="7" rx="1.2" fill="var(--k-folder)" />
-            <rect x="6.2" y="6.5" width="3.4" height="11" rx="1.2" fill="var(--k-folder)" />
-            <rect x="10.9" y="2.5" width="3.4" height="15" rx="1.2" fill="var(--mark)" />
-            <rect x="15.6" y="8.5" width="3.4" height="9" rx="1.2" fill="var(--k-folder)" />
+            <rect x="1" y="1" width="11.5" height="11.5" rx="3" fill="var(--k-folder)" opacity="0.55" />
+            <rect x="6.6" y="6.6" width="13.4" height="13.4" rx="3.9" fill="var(--side-bg, var(--bg))" />
+            <rect x="7.5" y="7.5" width="11.5" height="11.5" rx="3" fill="var(--mark)" />
           </svg>
-          Taskman
+          ShiftEsc
         </div>
         <nav class="rail" aria-label="Sections">
           <For each={TABS}>

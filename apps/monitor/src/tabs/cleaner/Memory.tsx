@@ -72,7 +72,7 @@ export function Memory() {
 
         <h3 class="section">What to free</h3>
         <Show when={wantsAdmin()}>
-          <AdminBanner>The ticked items marked Administrator are skipped until Taskman runs as administrator.</AdminBanner>
+          <AdminBanner>The ticked items marked Administrator are skipped until ShiftEsc runs as administrator.</AdminBanner>
         </Show>
         <div class="group">
           <For each={KINDS}>
@@ -98,7 +98,7 @@ export function Memory() {
           <div class="opt">
             <span class="opt-text">
               <b>Free memory when it runs high</b>
-              <span>Runs the same choices as above while Taskman is open, minimized or in the tray.</span>
+              <span>Runs the same choices as above while ShiftEsc is open, minimized or in the tray.</span>
             </span>
             <Switch on={settings.auto.enabled} set={(on) => setSettings('auto', 'enabled', on)} label="Free memory automatically" />
           </div>

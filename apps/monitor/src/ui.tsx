@@ -226,7 +226,7 @@ export function HistoryGraph(props: { points: HistoryPoint[]; seconds: number; v
       ctx.stroke()
     }
     if (pts.length < 2) return
-    // A long gap means Taskman wasn't running, so the line breaks there instead of bridging it.
+    // A long gap means ShiftEsc wasn't running, so the line breaks there instead of bridging it.
     const gap = Math.max(60, (props.seconds / 480) * 4)
     const runs: HistoryPoint[][] = [[]]
     pts.forEach((p, i) => {
@@ -266,7 +266,7 @@ export function HistoryGraph(props: { points: HistoryPoint[]; seconds: number; v
       <canvas ref={canvas} />
       <span class="graph-top">{props.format(scale().max)}</span>
       <span class="graph-span">
-        <Show when={props.points.length} fallback="Nothing saved for this stretch yet. Readings are kept while Taskman runs.">
+        <Show when={props.points.length} fallback="Nothing saved for this stretch yet. Readings are kept while ShiftEsc runs.">
           {clock(props.points[0].t)} to {clock(props.points[props.points.length - 1].t)}
         </Show>
       </span>

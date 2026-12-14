@@ -212,7 +212,7 @@ mod tests {
         // Seen for the first time there is nothing to compare with, so no rates yet.
         assert_eq!((me.cpu, me.read, me.write), (0.0, 0, 0));
         assert!(rows.iter().all(|row| row.pid != 0), "the idle process is not a process");
-        assert!(tracker.name(me.pid).to_lowercase().starts_with("taskman"), "{}", tracker.name(me.pid));
+        assert!(tracker.name(me.pid).to_lowercase().starts_with("shiftesc"), "{}", tracker.name(me.pid));
         let told = tracker.unsent();
         assert_eq!(told.len(), rows.len());
         let mine = told.iter().find(|(pid, _, _)| *pid == me.pid).unwrap();

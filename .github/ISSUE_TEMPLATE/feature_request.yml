@@ -1,5 +1,5 @@
 name: Feature request
-description: Something Taskman should do, or do differently.
+description: Something ShiftEsc should do, or do differently.
 labels: [enhancement]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: What should Taskman do?
+      label: What should ShiftEsc do?
       description: How you picture it working, and where in the app it would go.
     validations:
       required: true

@@ -1,8 +1,8 @@
 <div align="center">
 
-# Taskman
+# ShiftEsc
 
-<img width="960" alt="Taskman: the Processes tab with live processor, memory, graphics, disk and network graphs over a process list, and the mini monitor strip" src="docs/previews/banner.webp">
+<img width="960" alt="ShiftEsc: the Processes tab with live processor, memory, graphics, disk and network graphs over a process list, and the mini monitor strip" src="docs/previews/banner.webp">
 
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-F0B44C?style=for-the-badge&labelColor=1B1E23)
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20Tauri%202-SolidJS-7FA6D9?style=for-the-badge&labelColor=1B1E23)
@@ -14,30 +14,30 @@
 
 ---
 
-Taskman is a task manager for Windows. It shows what is running and what it costs, like the built-in one, and it also frees memory, cleans junk files and browser data, finds what fills a disk, freezes background apps while you play, and controls what starts with Windows.
+ShiftEsc is a task manager for Windows. It shows what is running and what it costs, like the built-in one, and it also frees memory, cleans junk files and browser data, finds what fills a disk, freezes background apps while you play, and controls what starts with Windows.
 
 It is one 9.2 MB exe, or a 3 MB installer. With its window open it uses about a fifth of the processor time Windows Task Manager does. Closed to the tray it has no window and no WebView, and uses almost nothing.
 
 ## Benchmarks
 
-<p align="center"><a href="docs/previews/benchmark.webp"><img src="docs/previews/benchmark.webp" alt="Taskman against Windows Task Manager: 4.8% against 23.3% of one core with the window open, 0.3% against 20.8% out of the way, 151 MB against 128 MB of memory open, 6 MB against 127 MB out of the way" width="960" /></a></p>
+<p align="center"><a href="docs/previews/benchmark.webp"><img src="docs/previews/benchmark.webp" alt="ShiftEsc against Windows Task Manager: 4.8% against 23.3% of one core with the window open, 0.3% against 20.8% out of the way, 151 MB against 128 MB of memory open, 6 MB against 127 MB out of the way" width="960" /></a></p>
 
-| | Taskman | Windows Task Manager | |
+| | ShiftEsc | Windows Task Manager | |
 |---|---|---|---|
 | **Processor time, window open** (% of one core) | **4.8%** | 23.3% | 4.8 times less |
 | **Processor time, out of the way** (% of one core) | **0.3%** in the tray | 20.8% minimised | about 60 times less |
 | **Memory, window open** | 151 MB | **128 MB** | Task Manager uses 15% less |
 | **Memory, out of the way** | **6 MB** in the tray | 127 MB minimised | about 20 times less |
 
-Task Manager wins on memory with the window open: Taskman's window is a WebView2 page, and that costs about 150 MB while it is showing.
+Task Manager wins on memory with the window open: ShiftEsc's window is a WebView2 page, and that costs about 150 MB while it is showing.
 
 ### How it was measured
 
 - **Machine:** Ryzen 9 9950X (16 cores, 32 threads), 32 GB, RTX 5070 Ti, Windows 11, about 500 processes, with a game running. Measured on 14 December 2026. Task Manager version 10.0.26100.10248.
-- **Both apps** on their Processes tab, updating once a second, not minimised, mostly covered by other windows. Taskman normally stops drawing when it is fully covered; that was switched off for these runs, so its figure is for a window that keeps drawing.
-- **Processor time** is kernel plus user time, summed over every process the app starts (for Taskman, the exe and its WebView2 children), over a 60-second run (40 seconds for the tray). 100% is one whole core. On this machine 23% of one core is 0.7% of the whole processor.
+- **Both apps** on their Processes tab, updating once a second, not minimised, mostly covered by other windows. ShiftEsc normally stops drawing when it is fully covered; that was switched off for these runs, so its figure is for a window that keeps drawing.
+- **Processor time** is kernel plus user time, summed over every process the app starts (for ShiftEsc, the exe and its WebView2 children), over a 60-second run (40 seconds for the tray). 100% is one whole core. On this machine 23% of one core is 0.7% of the whole processor.
 - **Memory** is the private working set of the same processes, averaged over samples taken every 10 seconds.
-- **Runs:** Taskman open 4.85% and 4.83%; its first minute after launch was 9.5%. Task Manager open 23.3% (an earlier run whose window state was not checked gave 25.2%), minimised 20.8%.
+- **Runs:** ShiftEsc open 4.85% and 4.83%; its first minute after launch was 9.5%. Task Manager open 23.3% (an earlier run whose window state was not checked gave 25.2%), minimised 20.8%.
 - One machine and a handful of runs. Treat the ratios as rough.
 
 The script is [`tools/bench.ps1`](tools/bench.ps1): `.\tools\bench.ps1 -Name Taskmgr.exe -Seconds 60`.
@@ -88,11 +88,11 @@ Game mode suspends the apps you pick, frees memory and can switch to the High pe
 
 <p align="center"><a href="docs/previews/05-startup-services.webp"><img src="docs/previews/05-startup-services.webp" alt="The Startup tab with a switch per app, and the Services tab with each service's state and start type" width="960" /></a></p>
 
-Startup apps from the registry and the Startup folders, with a switch each; turning one off keeps it installed. Scheduled-task entries and startup impact show when Taskman runs as administrator. Services are listed with their state and start type.
+Startup apps from the registry and the Startup folders, with a switch each; turning one off keeps it installed. Scheduled-task entries and startup impact show when ShiftEsc runs as administrator. Services are listed with their state and start type.
 
 ### Everything it does
 
-<p align="center"><a href="docs/previews/features.webp"><img src="docs/previews/features.webp" alt="Every Taskman feature, grouped: Processes, Startup, Performance, Automation, Services, Cleaner and the tray, mini monitor and settings" width="960" /></a></p>
+<p align="center"><a href="docs/previews/features.webp"><img src="docs/previews/features.webp" alt="Every ShiftEsc feature, grouped: Processes, Startup, Performance, Automation, Services, Cleaner and the tray, mini monitor and settings" width="960" /></a></p>
 
 | | |
 |---|---|
@@ -112,10 +112,10 @@ Startup apps from the registry and the Startup folders, with a switch each; turn
 
 ## Install
 
-Download from [Releases](https://github.com/Github-Samuel/taskman/releases):
+Download from [Releases](https://github.com/Github-Samuel/shiftesc/releases):
 
-- **`Taskman_x.y.z_x64-setup.exe`**: the installer. It installs for all users, into Program Files, and asks for administrator rights to do so.
-- **`Taskman_x.y.z_x64-portable.exe`**: the same app as one file. Run it from anywhere. "Open instead of Task Manager" is only offered by the installed copy.
+- **`ShiftEsc_x.y.z_x64-setup.exe`**: the installer. It installs for all users, into Program Files, and asks for administrator rights to do so.
+- **`ShiftEsc_x.y.z_x64-portable.exe`**: the same app as one file. Run it from anywhere. "Open instead of Task Manager" is only offered by the installed copy.
 
 `SHA256SUMS.txt` lists the checksum of each file. The files are not code-signed yet, so Windows SmartScreen will warn the first time you run one.
 
@@ -123,20 +123,20 @@ Needs Windows 10 or 11 with WebView2, which Windows 11 includes.
 
 ## Safety
 
-Taskman ends processes, deletes files and can run as administrator, so the parts that can do damage are built to refuse first:
+ShiftEsc ends processes, deletes files and can run as administrator, so the parts that can do damage are built to refuse first:
 
-- **Windows' own processes are off limits.** Ending or freezing a process Windows marks as critical is refused, as are the kernel's and Taskman itself.
-- **Game mode cannot leave apps frozen.** What it froze and the power plan it changed are written to disk while it is on. If Taskman crashes or is killed, the next start, or the crash handler itself, puts everything back.
+- **Windows' own processes are off limits.** Ending or freezing a process Windows marks as critical is refused, as are the kernel's and ShiftEsc itself.
+- **Game mode cannot leave apps frozen.** What it froze and the power plan it changed are written to disk while it is on. If ShiftEsc crashes or is killed, the next start, or the crash handler itself, puts everything back.
 - **Deletes stay in known folders.** The junk cleaner deletes only from a fixed list of kinds, never follows links or junctions, and skips anything under a folder you marked "never delete". The disk-space page moves files to the Recycle Bin.
 - **Browser cleans never touch bookmarks or saved passwords.**
 - **Settings are saved in one step.** A crash or power cut mid-save leaves the old file, not half of a new one. A damaged file is set aside, not overwritten.
-- **The window can only show Taskman's own pages** and runs under a content security policy with no remote or inline script. Every command it can send is checked again on the Rust side.
-- **Nothing is started through a shell.** Uninstallers are started directly. As administrator, Taskman refuses to run an uninstall command that only your own account registered, or one whose path is ambiguous.
+- **The window can only show ShiftEsc's own pages** and runs under a content security policy with no remote or inline script. Every command it can send is checked again on the Rust side.
+- **Nothing is started through a shell.** Uninstallers are started directly. As administrator, ShiftEsc refuses to run an uninstall command that only your own account registered, or one whose path is ambiguous.
 - **Replacing Task Manager is only offered from Program Files**, where other programs cannot swap the file. If the app has moved, it corrects the entry at the next start, and the uninstaller gives Task Manager back before removing anything.
-- **No network use.** Taskman makes no connections. "Search online" hands a web search to your default browser.
-- **A log** of what failed while no window was open is kept at `%LOCALAPPDATA%\io.github.github-samuel.taskman\logs\taskman.log`.
+- **No network use.** ShiftEsc makes no connections. "Search online" hands a web search to your default browser.
+- **A log** of what failed while no window was open is kept at `%LOCALAPPDATA%\io.github.github-samuel.shiftesc\logs\shiftesc.log`.
 
-Running any program as administrator from a folder other programs can write to is a risk Taskman cannot remove. Use the installer if you plan to use the administrator features. To report a problem, see [SECURITY.md](SECURITY.md).
+Running any program as administrator from a folder other programs can write to is a risk ShiftEsc cannot remove. Use the installer if you plan to use the administrator features. To report a problem, see [SECURITY.md](SECURITY.md).
 
 ## Status
 
@@ -153,7 +153,7 @@ Needs Rust, Node with pnpm, and WebView2 (part of Windows 11).
 
 ```powershell
 pnpm install
-.\build.ps1 monitor          # release build -> target\release\taskman.exe
+.\build.ps1 monitor          # release build -> target\release\shiftesc.exe
 .\build.ps1 monitor -Dev     # run with hot reload
 ```
 
@@ -163,8 +163,8 @@ The checks CI runs on every push:
 
 ```powershell
 cargo fmt --all -- --check
-cargo clippy -p taskman --all-targets -- -D warnings
-cargo test -p taskman
+cargo clippy -p shiftesc --all-targets -- -D warnings
+cargo test -p shiftesc
 pnpm --dir apps/monitor exec tsc --noEmit
 pnpm --dir apps/monitor test
 pnpm format:check
@@ -176,7 +176,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out and what a c
 
 | | |
 |---|---|
-| `apps/monitor/src-tauri/src` | Taskman's Rust side. `sampler.rs` reads the machine each interval (`procs.rs`, `gpu.rs`, `net.rs`), `history.rs` keeps the day of graphs, `clean.rs`, `junk.rs`, `browsers.rs`, `finder.rs` and `programs.rs` are the Cleaner, `auto.rs` is game mode, alerts and rules, `startup.rs` and `services.rs` are those tabs, `actions.rs` and `system.rs` are what is done to processes and to Windows, `windows.rs` is the window, mini monitor and tray, `store.rs` and `log.rs` are settings files and the log. |
+| `apps/monitor/src-tauri/src` | ShiftEsc's Rust side. `sampler.rs` reads the machine each interval (`procs.rs`, `gpu.rs`, `net.rs`), `history.rs` keeps the day of graphs, `clean.rs`, `junk.rs`, `browsers.rs`, `finder.rs` and `programs.rs` are the Cleaner, `auto.rs` is game mode, alerts and rules, `startup.rs` and `services.rs` are those tabs, `actions.rs` and `system.rs` are what is done to processes and to Windows, `windows.rs` is the window, mini monitor and tray, `store.rs` and `log.rs` are settings files and the log. |
 | `apps/monitor/src` | The SolidJS window: one file per tab in `tabs`, styles in `styles`, pure sorting and formatting in `rows.ts` and `format.ts` with their tests. |
 | `apps/files` | A file manager built on the same base. Earlier work, not covered by this README. |
 | `crates/common` | Rust shared by both apps. |

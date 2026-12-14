@@ -32,7 +32,7 @@ export function Programs() {
   const ask = (p: Program) =>
     setConfirm({
       title: `Uninstall ${p.name}?`,
-      body: 'Its own uninstaller opens and asks whatever it needs to. Taskman only starts it.',
+      body: 'Its own uninstaller opens and asks whatever it needs to. ShiftEsc only starts it.',
       action: 'Uninstall',
       danger: true,
       run: () =>

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Taskman are listed here.
+All notable changes to ShiftEsc are listed here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -59,8 +59,8 @@ First version.
 - Game mode writes down what it froze, so a crash cannot leave apps frozen or the power plan changed.
 - Cleaners only delete inside real folders of this user, Windows or ProgramData, and never through a link or junction.
 - Settings are saved in one step, and a damaged settings file is set aside instead of overwritten.
-- The window runs under a content security policy and can only show Taskman's own pages.
+- The window runs under a content security policy and can only show ShiftEsc's own pages.
 - A log file for what fails while no window is open.
 - The uninstaller gives Task Manager back and removes the start-with-Windows entry.
 
-[0.1.0]: https://github.com/Github-Samuel/taskman/releases/tag/v0.1.0
+[0.1.0]: https://github.com/Github-Samuel/shiftesc/releases/tag/v0.1.0

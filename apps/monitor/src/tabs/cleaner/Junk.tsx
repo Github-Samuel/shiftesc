@@ -116,7 +116,7 @@ export function Junk() {
         </section>
 
         <Show when={needsAdmin()}>
-          <AdminBanner>The ticked kinds marked Administrator are skipped until Taskman runs as administrator.</AdminBanner>
+          <AdminBanner>The ticked kinds marked Administrator are skipped until ShiftEsc runs as administrator.</AdminBanner>
         </Show>
 
         <For each={GROUPS}>
@@ -220,7 +220,7 @@ export function Junk() {
           <div class="opt">
             <span class="opt-text">
               <b>Delete the ticked kinds without asking</b>
-              <span>Runs while Taskman is open or in the tray, and tells you what it freed.</span>
+              <span>Runs while ShiftEsc is open or in the tray, and tells you what it freed.</span>
             </span>
             <Choice
               label="When to clean by itself"

@@ -79,7 +79,7 @@ fn main() {
             app.manage(history::HistoryState::new(history::History::load(file, sampler::now_secs())));
             windows::tray(app.handle())?;
             let handle = app.handle().clone();
-            // What Taskman does on its own must work before, and without, the window.
+            // What ShiftEsc does on its own must work before, and without, the window.
             *app.state::<auto::EngineState>().lock().unwrap() = auto::Engine::load(&handle);
             let auto_clean = app.state::<clean::AutoState>().inner().clone();
             *auto_clean.lock().unwrap() = store::load(&handle, "auto-clean");
@@ -94,15 +94,15 @@ fn main() {
             } else {
                 windows::create_main(&handle)?;
             }
-            std::thread::Builder::new().name("taskman-sampler".into()).spawn({
+            std::thread::Builder::new().name("shiftesc-sampler".into()).spawn({
                 let handle = handle.clone();
                 move || sampler::run(handle, for_thread)
             })?;
-            std::thread::Builder::new().name("taskman-auto-clean".into()).spawn({
+            std::thread::Builder::new().name("shiftesc-auto-clean".into()).spawn({
                 let handle = handle.clone();
                 move || clean::watcher(handle, auto_clean)
             })?;
-            std::thread::Builder::new().name("taskman-junk".into()).spawn(move || junk::watcher(handle, schedule))?;
+            std::thread::Builder::new().name("shiftesc-junk".into()).spawn(move || junk::watcher(handle, schedule))?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -179,7 +179,7 @@ fn main() {
             system::set_replace_taskmgr,
         ])
         .build(tauri::generate_context!())
-        .expect("failed to start Taskman")
+        .expect("failed to start ShiftEsc")
         .run(|app, event| {
             // With the window closed to the tray nothing is open, which normally ends the app.
             if let RunEvent::ExitRequested { api, code, .. } = &event {
@@ -188,7 +188,7 @@ fn main() {
                 }
             }
             if let RunEvent::Exit = event {
-                // Nothing may stay frozen once Taskman is gone.
+                // Nothing may stay frozen once ShiftEsc is gone.
                 app.state::<auto::EngineState>().lock().unwrap().stop_game(None);
                 log::log_info!("closed");
                 app.state::<history::HistoryState>().lock().unwrap().save();

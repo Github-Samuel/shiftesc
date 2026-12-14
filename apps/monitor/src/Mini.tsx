@@ -36,7 +36,7 @@ export function Mini() {
         <Reading name="GPU" value={`${fmtPct(s()!.gpu!)}${s()!.gpu_temp != null ? ` ${s()!.gpu_temp!.toFixed(0)}°` : ''}`} pct={s()!.gpu!} color="--k-image" />
       </Show>
       <Reading name="Net" value={fmtRate(s()?.net ?? 0)} color="--mark" />
-      <button class="tool" title="Open Taskman" onClick={() => invoke('open_main')}>
+      <button class="tool" title="Open ShiftEsc" onClick={() => invoke('open_main')}>
         <I name="max" size={12} />
       </button>
       <button class="tool" title="Close the mini monitor" onClick={() => getCurrentWindow().close()}>

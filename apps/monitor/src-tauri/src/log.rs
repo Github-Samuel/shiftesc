@@ -11,8 +11,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The log starts over once it passes this size; the previous one is kept beside it.
 const MAX_BYTES: u64 = 512 * 1024;
-const NAME: &str = "taskman.log";
-const OLD_NAME: &str = "taskman.old.log";
+const NAME: &str = "shiftesc.log";
+const OLD_NAME: &str = "shiftesc.old.log";
 
 static LOG: OnceLock<Mutex<Option<File>>> = OnceLock::new();
 
@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn a_full_log_is_set_aside() {
-        let dir = std::env::temp_dir().join(format!("taskman-log-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("shiftesc-log-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(NAME), vec![b'x'; MAX_BYTES as usize + 1]).unwrap();

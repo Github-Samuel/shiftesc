@@ -1,14 +1,14 @@
 # Contributing
 
-Thanks for helping. Taskman is a small project with one maintainer (Samuel, [@Github-Samuel](https://github.com/Github-Samuel)), so small, focused changes are the easiest to review.
+Thanks for helping. ShiftEsc is a small project with one maintainer (Samuel, [@Github-Samuel](https://github.com/Github-Samuel)), so small, focused changes are the easiest to review.
 
 For anything bigger than a bug fix, open an issue first and say what you plan to do. For security problems, see [SECURITY.md](SECURITY.md) and do not open a public issue.
 
-Taskman is released under the [MIT licence](LICENSE). Contributions are accepted under the same licence.
+ShiftEsc is released under the [MIT licence](LICENSE). Contributions are accepted under the same licence.
 
 ## What you need
 
-- Windows 10 or 11. Taskman is Windows only.
+- Windows 10 or 11. ShiftEsc is Windows only.
 - [Rust](https://rustup.rs), stable, with the `rustfmt` and `clippy` components: `rustup component add rustfmt clippy`.
 - [Node](https://nodejs.org) 22 or newer, and [pnpm](https://pnpm.io) 10.
 - WebView2. It is part of Windows 11. On Windows 10, install the Evergreen runtime from Microsoft.
@@ -21,7 +21,7 @@ Taskman is released under the [MIT licence](LICENSE). Contributions are accepted
 ```powershell
 pnpm install
 .\build.ps1 monitor -Dev     # run with hot reload
-.\build.ps1 monitor          # release build -> target\release\taskman.exe
+.\build.ps1 monitor          # release build -> target\release\shiftesc.exe
 ```
 
 `build.ps1` caps cargo at 8 jobs. Set `CARGO_BUILD_JOBS` to change that.
@@ -34,15 +34,15 @@ To build the installer as well, run this from `apps\monitor`:
 pnpm tauri build             # -> target\release\bundle\nsis\
 ```
 
-Some features only work when Taskman runs as administrator: standby and file cache cleans, starting and stopping services, scheduled-task startup entries, and replacing Task Manager. If you change one of those, test it elevated and say so in the pull request.
+Some features only work when ShiftEsc runs as administrator: standby and file cache cleans, starting and stopping services, scheduled-task startup entries, and replacing Task Manager. If you change one of those, test it elevated and say so in the pull request.
 
 ## Layout
 
 | | |
 |---|---|
-| `apps/monitor` | Taskman. `src-tauri/src` is the Rust side, `src` is the SolidJS window. |
+| `apps/monitor` | ShiftEsc. `src-tauri/src` is the Rust side, `src` is the SolidJS window. |
 | `apps/monitor/src-tauri/tauri.conf.json` | App name, version and installer settings. |
-| `apps/files` | A file manager built on the same base. It is not part of the Taskman release. |
+| `apps/files` | A file manager built on the same base. It is not part of the ShiftEsc release. |
 | `crates/common` | Rust shared by both apps. |
 | `shared` | Design tokens and base CSS shared by both apps. |
 | `tools/bench.ps1` | The benchmark script behind the figures in the README. |
@@ -57,8 +57,8 @@ pnpm install --frozen-lockfile
 pnpm --dir apps/monitor build                             # the Rust checks need the built frontend
 
 cargo fmt --all -- --check
-cargo clippy -p taskman --all-targets -- -D warnings
-cargo test -p taskman
+cargo clippy -p shiftesc --all-targets -- -D warnings
+cargo test -p shiftesc
 
 pnpm --dir apps/monitor exec tsc --noEmit
 pnpm --dir apps/monitor test
@@ -77,8 +77,8 @@ To fix formatting instead of only checking it, run `cargo fmt --all` and `pnpm -
 - Clippy clean, with warnings as errors. Fix the warning. If an `#[allow]` is really needed, put it on the smallest item and say why in a comment.
 - Commands return `Result<_, String>`, and the error text is shown to the user. Write it as a plain sentence they can act on.
 - Every `unsafe` block that calls Windows should be small. Say in a comment what layout or lifetime it relies on, when that is not obvious.
-- Taskman is meant to be cheap to run. Do not add work to the once-a-second sampler without measuring it with `tools/bench.ps1`.
-- Think twice before adding a dependency. The exe is small and should stay small. Taskman makes no network calls, so do not add a crate that does.
+- ShiftEsc is meant to be cheap to run. Do not add work to the once-a-second sampler without measuring it with `tools/bench.ps1`.
+- Think twice before adding a dependency. The exe is small and should stay small. ShiftEsc makes no network calls, so do not add a crate that does.
 
 **TypeScript**
 
@@ -97,7 +97,7 @@ Write the way the existing UI does: plain English, short, and from the user's si
 
 ## Destructive actions
 
-Taskman can delete files, end processes and change services, sometimes as administrator. These rules apply to any code that does one of those.
+ShiftEsc can delete files, end processes and change services, sometimes as administrator. These rules apply to any code that does one of those.
 
 1. **Ask first.** Anything that deletes, ends a process, or changes a service, a startup entry or a system setting must have a confirmation in the UI. The confirmation names what will be affected and how much. The only exceptions are actions the user set up to run by themselves, such as a scheduled clean, and the "ask before ending a task" setting the user can turn off.
 2. **Test on a temp folder.** Code that deletes or moves files must have a test that builds its own folder under the system temp directory, runs on that, and checks both what was removed and what was left. Tests never touch real user data, real browser profiles or real services.

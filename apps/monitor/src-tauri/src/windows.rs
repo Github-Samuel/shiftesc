@@ -19,7 +19,7 @@ fn own_page(url: &Url) -> bool {
 /// engine under it are unloaded, and this builds them again in about a second.
 pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("Taskman")
+        .title("ShiftEsc")
         .inner_size(1080.0, 760.0)
         .min_inner_size(680.0, 420.0)
         .decorations(false)
@@ -53,7 +53,7 @@ pub fn toggle_mini_window(app: &AppHandle) -> Result<bool, String> {
         return Ok(false);
     }
     let win = WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("index.html#mini".into()))
-        .title("Taskman mini")
+        .title("ShiftEsc mini")
         .inner_size(430.0, 46.0)
         .decorations(false)
         .shadow(true)
@@ -92,14 +92,14 @@ pub fn tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
         &[
-            &item("open", "Open Taskman")?,
+            &item("open", "Open ShiftEsc")?,
             &item("mini", "Mini monitor")?,
             &item("free", "Free memory")?,
             &item("game", "Game mode on or off")?,
             &item("quit", "Quit")?,
         ],
     )?;
-    let mut builder = TrayIconBuilder::with_id("main").tooltip("Taskman").menu(&menu).show_menu_on_left_click(false);
+    let mut builder = TrayIconBuilder::with_id("main").tooltip("ShiftEsc").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
@@ -110,7 +110,7 @@ pub fn tray(app: &AppHandle) -> tauri::Result<()> {
                 let app = app.clone();
                 std::thread::spawn(move || toggle_mini_window(&app));
             }
-            // Both work without the window, which isn't loaded while Taskman sits in the tray.
+            // Both work without the window, which isn't loaded while ShiftEsc sits in the tray.
             "free" => {
                 let app = app.clone();
                 std::thread::spawn(move || {

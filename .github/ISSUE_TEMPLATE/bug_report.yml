@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Taskman does not work as it should.
+description: Something in ShiftEsc does not work as it should.
 labels: [bug]
 body:
   - type: markdown
@@ -17,7 +17,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Taskman version
+      label: ShiftEsc version
       description: The version of the release you downloaded, or the commit if you built it yourself.
       placeholder: 0.1.0
     validations:
@@ -25,7 +25,7 @@ body:
   - type: dropdown
     id: admin
     attributes:
-      label: Was Taskman running as administrator?
+      label: Was ShiftEsc running as administrator?
       options:
         - 'No'
         - 'Yes'

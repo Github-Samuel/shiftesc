@@ -198,7 +198,7 @@ pub fn run(app: AppHandle, ctl: Arc<Control>) {
         let seen: Vec<auto::Seen> = rows.iter().map(|r| auto::Seen { pid: r.pid, name: tracker.name(r.pid), cpu: r.cpu }).collect();
         app.state::<auto::EngineState>().lock().unwrap().tick(&app, cpu, mem_pct, gpu_temp, &seen);
         drop(seen);
-        let tip = format!("Taskman\nProcessor {cpu:.0}%\nMemory {mem_pct:.0}%{}", gpu_pct.map(|g| format!("\nGraphics {g:.0}%")).unwrap_or_default());
+        let tip = format!("ShiftEsc\nProcessor {cpu:.0}%\nMemory {mem_pct:.0}%{}", gpu_pct.map(|g| format!("\nGraphics {g:.0}%")).unwrap_or_default());
         if tip != tooltip {
             if let Some(tray) = app.tray_by_id("main") {
                 let _ = tray.set_tooltip(Some(&tip));

@@ -1,4 +1,4 @@
-/* Taskman's styles, one file per area. The order is the cascade: keep it. */
+/* ShiftEsc's styles, one file per area. The order is the cascade: keep it. */
 @import './shell.css';
 @import './graphs.css';
 @import './processes.css';

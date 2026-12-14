@@ -7,7 +7,7 @@ import { AdminBanner, Choice, Switch, say, setConfirm } from '../ui'
 interface Hooks {
   autostart: boolean
   replaces_taskmgr: boolean
-  /** Task Manager is replaced by a copy of Taskman that has moved or is gone. */
+  /** Task Manager is replaced by a copy of ShiftEsc that has moved or is gone. */
   taskmgr_stale: boolean
 }
 
@@ -54,7 +54,7 @@ export function Settings() {
               Open or close
             </button>
           </Row>
-          <Row name="Keep on top" about="Taskman stays above other windows, games in borderless mode included.">
+          <Row name="Keep on top" about="ShiftEsc stays above other windows, games in borderless mode included.">
             <Switch on={settings.onTop} set={(on) => setSettings('onTop', on)} label="Keep on top" />
           </Row>
         </div>
@@ -63,11 +63,11 @@ export function Settings() {
         <div class="group">
           <Row
             name="Close to the tray"
-            about="The close button unloads the window and Taskman keeps running by the clock, using very little memory, so alerts, rules, cleaning and the 24-hour history carry on. Opening it again takes a second. Quit from the tray icon."
+            about="The close button unloads the window and ShiftEsc keeps running by the clock, using very little memory, so alerts, rules, cleaning and the 24-hour history carry on. Opening it again takes a second. Quit from the tray icon."
           >
             <Switch on={settings.closeToTray} set={(on) => setSettings('closeToTray', on)} label="Close to the tray" />
           </Row>
-          <Row name="Update speed" about="Faster costs a little more processor. While Taskman is out of sight it reads every 5 seconds instead.">
+          <Row name="Update speed" about="Faster costs a little more processor. While ShiftEsc is out of sight it reads every 5 seconds instead.">
             <Choice
               label="Update speed"
               value={settings.rate}
@@ -119,10 +119,10 @@ export function Settings() {
         <h3 class="section">Windows</h3>
         <AdminBanner>Replacing Task Manager, the deeper memory cleans and most services need administrator rights.</AdminBanner>
         <div class="group">
-          <Row name="Start with Windows" about="Opens Taskman when you sign in.">
+          <Row name="Start with Windows" about="Opens ShiftEsc when you sign in.">
             <Switch
               on={hooks()?.autostart ?? false}
-              set={(on) => setHook('set_autostart', on, on ? 'Taskman now starts with Windows.' : 'Taskman no longer starts with Windows.')}
+              set={(on) => setHook('set_autostart', on, on ? 'ShiftEsc now starts with Windows.' : 'ShiftEsc no longer starts with Windows.')}
               label="Start with Windows"
             />
           </Row>
@@ -130,17 +130,17 @@ export function Settings() {
             name="Open instead of Task Manager"
             about={
               hooks()?.taskmgr_stale
-                ? `Task Manager is set to open a copy of Taskman that is no longer where it was, so right now it opens nothing. ${elevated() ? 'Switch this off and on again to point it here.' : 'Restart Taskman as administrator and it is put right.'}`
-                : `Ctrl+Shift+Esc and every other way of opening Task Manager open Taskman instead. Turn it off here, or uninstall Taskman, to get Task Manager back. If you move Taskman's file by hand, turn this off first.${elevated() ? '' : ' Needs administrator rights.'}`
+                ? `Task Manager is set to open a copy of ShiftEsc that is no longer where it was, so right now it opens nothing. ${elevated() ? 'Switch this off and on again to point it here.' : 'Restart ShiftEsc as administrator and it is put right.'}`
+                : `Ctrl+Shift+Esc and every other way of opening Task Manager open ShiftEsc instead. Turn it off here, or uninstall ShiftEsc, to get Task Manager back. If you move ShiftEsc's file by hand, turn this off first.${elevated() ? '' : ' Needs administrator rights.'}`
             }
           >
             <Switch
               on={hooks()?.replaces_taskmgr ?? false}
-              set={(on) => setHook('set_replace_taskmgr', on, on ? 'Taskman now opens in place of Task Manager.' : 'Task Manager is back.')}
+              set={(on) => setHook('set_replace_taskmgr', on, on ? 'ShiftEsc now opens in place of Task Manager.' : 'Task Manager is back.')}
               label="Open instead of Task Manager"
             />
           </Row>
-          <Row name="Administrator rights" about={elevated() ? 'Taskman is running as administrator.' : 'Taskman is running with your normal rights.'}>
+          <Row name="Administrator rights" about={elevated() ? 'ShiftEsc is running as administrator.' : 'ShiftEsc is running with your normal rights.'}>
             <em class="tag" classList={{ ok: elevated() }}>
               {elevated() ? 'Administrator' : 'Standard'}
             </em>

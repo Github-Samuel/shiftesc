@@ -92,7 +92,7 @@ export function Services() {
           <I name="refresh" />
         </button>
       </header>
-      <AdminBanner>Starting and stopping most services needs Taskman to run as administrator.</AdminBanner>
+      <AdminBanner>Starting and stopping most services needs ShiftEsc to run as administrator.</AdminBanner>
       <div class="table services">
         <div class="thead">
           <span>Service</span>

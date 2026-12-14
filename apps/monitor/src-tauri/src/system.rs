@@ -21,7 +21,7 @@ const PROCESS_SET_INFORMATION: u32 = 0x0200;
 const HIGH_PERFORMANCE: GUID = GUID { a: 0x8c5e7fda, b: 0xe8bf, c: 0x4a96, d: [0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c] };
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const RUN_NAME: &str = "Taskman";
+const RUN_NAME: &str = "ShiftEsc";
 const TASKMGR_KEY: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe";
 
 pub fn elevated() -> bool {
@@ -252,7 +252,7 @@ pub fn covered(window: HANDLE) -> bool {
     }
 }
 
-/// Opens Windows' own storage clean-up, for what Taskman deliberately leaves alone.
+/// Opens Windows' own storage clean-up, for what ShiftEsc deliberately leaves alone.
 #[tauri::command]
 pub fn open_storage_settings() {
     unsafe { ShellExecuteW(null_mut(), wide("open").as_ptr(), wide("ms-settings:storagesense").as_ptr(), null(), null(), 1) };
@@ -322,7 +322,7 @@ fn taskmgr_debugger() -> Option<String> {
 /// Whether a `Debugger` value starts this app, at this path or another.
 fn is_ours(debugger: &str) -> bool {
     let file = debugger.trim().trim_matches('"').rsplit(['\\', '/']).next().unwrap_or_default().to_lowercase();
-    file == "taskman.exe" || file == "helm-monitor.exe"
+    file == "shiftesc.exe" || file == "helm-monitor.exe"
 }
 
 /// Whether a `Debugger` value starts the copy that is running now.
@@ -431,7 +431,7 @@ pub fn set_replace_taskmgr(on: bool) -> Result<(), String> {
         // The value is read by everything that opens Task Manager, administrators included.
         // Pointing it into a folder any program can write to would hand them those rights.
         if !installed_for_all_users(&exe_path()?) {
-            return Err("Taskman has to be installed for all users first. From this folder, other programs could replace it".into());
+            return Err("ShiftEsc has to be installed for all users first. From this folder, other programs could replace it".into());
         }
         let (key, _) = root.create_subkey(TASKMGR_KEY).map_err(admin)?;
         key.set_value("Debugger", &format!("\"{}\"", exe_path()?)).map_err(admin)
@@ -474,21 +474,21 @@ mod tests {
 
     #[test]
     fn recognises_its_own_task_manager_hook() {
-        assert!(is_ours(r#""C:\Program Files\Taskman\taskman.exe""#));
+        assert!(is_ours(r#""C:\Program Files\ShiftEsc\shiftesc.exe""#));
         assert!(is_ours(r"C:\old\helm-monitor.exe"));
         assert!(!is_ours(r#""C:\Tools\procexp64.exe""#));
-        assert!(!is_ours(r"C:\not-taskman.exe.bak"));
-        assert!(points_here(r#""C:\Apps\Taskman.exe""#, r"c:\apps\taskman.exe"));
-        assert!(!points_here(r#""C:\Old\taskman.exe""#, r"C:\Apps\taskman.exe"));
+        assert!(!is_ours(r"C:\not-shiftesc.exe.bak"));
+        assert!(points_here(r#""C:\Apps\ShiftEsc.exe""#, r"c:\apps\shiftesc.exe"));
+        assert!(!points_here(r#""C:\Old\shiftesc.exe""#, r"C:\Apps\shiftesc.exe"));
     }
 
     #[test]
     fn inside_a_folder_means_whole_folder_names() {
-        assert!(under(r"C:\Program Files\Taskman\taskman.exe", r"C:\Program Files"));
-        assert!(under(r"c:\program files\Taskman\taskman.exe", r"C:\Program Files\"));
-        assert!(!under(r"C:\Program Files Fake\taskman.exe", r"C:\Program Files"));
+        assert!(under(r"C:\Program Files\ShiftEsc\shiftesc.exe", r"C:\Program Files"));
+        assert!(under(r"c:\program files\ShiftEsc\shiftesc.exe", r"C:\Program Files\"));
+        assert!(!under(r"C:\Program Files Fake\shiftesc.exe", r"C:\Program Files"));
         assert!(!under(r"C:\Program Files", r"C:\Program Files"));
-        assert!(!under(r"C:\Users\me\taskman.exe", ""));
+        assert!(!under(r"C:\Users\me\shiftesc.exe", ""));
     }
 
     #[test]

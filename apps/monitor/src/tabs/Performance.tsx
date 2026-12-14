@@ -75,7 +75,7 @@ function Heaviest(p: { by: 'cpu' | 'mem' | 'disk'; what: string; color: string; 
       <h4>
         Most often the heaviest on {p.what} <span>over the last {span(hogs.latest?.covered ?? 0)} recorded</span>
       </h4>
-      <Show when={list().length} fallback={<p class="hint">This fills in as Taskman runs, also from the tray.</p>}>
+      <Show when={list().length} fallback={<p class="hint">This fills in as ShiftEsc runs, also from the tray.</p>}>
         <For each={list()}>
           {(hog) => (
             <div class="top-app long">
