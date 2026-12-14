@@ -1,0 +1,9 @@
+{
+  "name": "helm",
+  "private": true,
+  "scripts": {
+    "build": "powershell -ExecutionPolicy Bypass -File build.ps1",
+    "files:dev": "powershell -ExecutionPolicy Bypass -File build.ps1 files -Dev",
+    "monitor:dev": "powershell -ExecutionPolicy Bypass -File build.ps1 monitor -Dev"
+  }
+}

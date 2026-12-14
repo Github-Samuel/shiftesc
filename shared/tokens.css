@@ -1,0 +1,77 @@
+/* Helm design tokens. Shared by every Helm app so they read as one family. */
+
+:root {
+  --font: 'Schibsted Grotesk Variable', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+
+  --chrome: #1b1e23;
+  --content: #22262c;
+  --raised: #2a2f36;
+  --hover: #2e343c;
+  --line: #333942;
+  --line-soft: #2a2f36;
+  --text: #e9e6df;
+  --text-dim: #9aa0a8;
+  --text-faint: #6b727c;
+
+  --mark: #f0b44c;
+  --mark-wash: rgba(240, 180, 76, 0.14);
+  --mark-wash-strong: rgba(240, 180, 76, 0.24);
+  --on-mark: #20190a;
+  --danger: #e5786c;
+
+  --k-folder: #7fa6d9;
+  --k-image: #d98bc0;
+  --k-video: #b59bf0;
+  --k-audio: #7fd1b9;
+  --k-code: #8cc7e8;
+  --k-text: #b9bec6;
+  --k-doc: #e0d58a;
+  --k-archive: #d9a06b;
+  --k-app: #e58a7c;
+  --k-asset: #9fd47f;
+  --k-other: #8a919b;
+
+  --bar: rgba(127, 166, 217, 0.2);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --scrim: rgba(10, 12, 15, 0.5);
+
+  --r-row: 6px;
+  --r-ctl: 7px;
+  --r-pop: 10px;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --chrome: #e4e8ed;
+  --content: #f6f7f9;
+  --raised: #ffffff;
+  --hover: #e9edf2;
+  --line: #d3d9e0;
+  --line-soft: #e4e8ed;
+  --text: #1d2126;
+  --text-dim: #5a626d;
+  --text-faint: #8a929d;
+
+  --mark: #c7860c;
+  --mark-wash: rgba(232, 164, 40, 0.2);
+  --mark-wash-strong: rgba(232, 164, 40, 0.34);
+  --on-mark: #ffffff;
+  --danger: #c2483b;
+
+  --k-folder: #4f7fbd;
+  --k-image: #b3549a;
+  --k-video: #7d5fd0;
+  --k-audio: #2f9a80;
+  --k-code: #2f86b3;
+  --k-text: #6b7480;
+  --k-doc: #9a8a1e;
+  --k-archive: #b06f2f;
+  --k-app: #c75a4b;
+  --k-asset: #4f9a2f;
+  --k-other: #7a828d;
+
+  --bar: rgba(79, 127, 189, 0.18);
+  --shadow: 0 12px 32px rgba(30, 40, 55, 0.18), 0 2px 6px rgba(30, 40, 55, 0.12);
+  --scrim: rgba(40, 48, 60, 0.28);
+  color-scheme: light;
+}
