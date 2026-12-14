@@ -762,7 +762,8 @@ mod tests {
         let junk = sweep_kind(&kind(|| vec![scratch("largest")], NOW, None), false, &[]);
         let named: Vec<(&str, u64)> = junk.largest.iter().map(|item| (item.name.as_str(), item.bytes)).collect();
         assert_eq!(named, [("big", 1000), ("middle.tmp", 500), ("small.tmp", 10)]);
-        assert_eq!(junk.largest[0].path, root.join("big").to_string_lossy());
+        // Shown by its real name, however the temp folder is spelled (short names on some PCs).
+        assert_eq!(junk.largest[0].path, crate::places::real(&root.join("big")).unwrap().to_string_lossy());
         unlink(&root);
     }
 
