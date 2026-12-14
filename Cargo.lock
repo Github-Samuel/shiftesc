@@ -1527,24 +1527,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "helm-monitor"
-version = "0.1.0"
-dependencies = [
- "helm-common",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sysinfo",
- "tauri",
- "tauri-build",
- "tauri-plugin-notification",
- "tauri-plugin-single-instance",
- "windows 0.61.3",
- "winreg 0.55.0",
-]
-
-[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3498,6 +3480,24 @@ name = "target-lexicon"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
+
+[[package]]
+name = "taskman"
+version = "0.1.0"
+dependencies = [
+ "helm-common",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sysinfo",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-notification",
+ "tauri-plugin-single-instance",
+ "windows 0.61.3",
+ "winreg 0.55.0",
+]
 
 [[package]]
 name = "tauri"

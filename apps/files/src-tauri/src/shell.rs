@@ -6,12 +6,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use tauri::{AppHandle, Manager};
 use windows::core::{w, HSTRING, PCWSTR};
-use windows::Win32::Storage::FileSystem::{
-    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
-};
-use windows::Win32::UI::Shell::{
-    ShellExecuteExW, ShellExecuteW, SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW,
-};
+use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
+use windows::Win32::UI::Shell::{ShellExecuteExW, ShellExecuteW, SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -87,10 +83,7 @@ pub fn places() -> Vec<Place> {
 #[tauri::command]
 pub fn open_path(path: String) -> Result<(), String> {
     let file = HSTRING::from(path.as_str());
-    let dir = std::path::Path::new(&path)
-        .parent()
-        .map(|p| HSTRING::from(p.to_string_lossy().as_ref()))
-        .unwrap_or_default();
+    let dir = std::path::Path::new(&path).parent().map(|p| HSTRING::from(p.to_string_lossy().as_ref())).unwrap_or_default();
     let code = unsafe { ShellExecuteW(None, w!("open"), &file, PCWSTR::null(), &dir, SW_SHOWNORMAL) };
     if code.0 as usize > 32 {
         Ok(())
@@ -102,11 +95,7 @@ pub fn open_path(path: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn open_with(path: String) -> Result<(), String> {
-    Command::new("rundll32.exe")
-        .args(["shell32.dll,OpenAs_RunDLL", &path])
-        .spawn()
-        .map(|_| ())
-        .map_err(err)
+    Command::new("rundll32.exe").args(["shell32.dll,OpenAs_RunDLL", &path]).spawn().map(|_| ()).map_err(err)
 }
 
 #[tauri::command]
@@ -189,9 +178,7 @@ const HANDLER_CLASSES: [&str; 2] = ["Directory", "Drive"];
 #[tauri::command]
 pub fn get_folder_handler() -> bool {
     let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
-    hkcu.open_subkey("Software\\Classes\\Directory\\shell")
-        .and_then(|k| k.get_value::<String, _>(""))
-        .is_ok_and(|v| v == "helm")
+    hkcu.open_subkey("Software\\Classes\\Directory\\shell").and_then(|k| k.get_value::<String, _>("")).is_ok_and(|v| v == "helm")
 }
 
 #[tauri::command]
@@ -214,4 +201,3 @@ pub fn set_folder_handler(enabled: bool) -> Result<(), String> {
     }
     Ok(())
 }
-

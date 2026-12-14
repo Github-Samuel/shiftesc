@@ -1,11 +1,13 @@
-//! Things Monitor does on its own: alerts, priority rules and game mode.
+//! Things Taskman does on its own: alerts, priority rules and game mode.
 
 use crate::clean::{self, Plan};
 use crate::ffi::GUID;
+use crate::log::log_warn;
 use crate::store;
 use crate::system::{raise_power_plan, restore_power_plan, set_efficiency_of, set_priority_of, suspend_pid};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -78,13 +80,55 @@ pub struct Engine {
     throttled: HashSet<u32>,
     /// The power plan to go back to when game mode ends.
     power_before: Option<GUID>,
+    /// Where the record of a running game mode is kept.
+    dir: Option<PathBuf>,
 }
 
 pub type EngineState = Mutex<Engine>;
 
+/// What game mode has changed on this PC, kept on disk while it is on. If the app dies
+/// without ending game mode, the next start (or the crash handler) reads this and undoes it.
+#[derive(Serialize, Deserialize, Default, PartialEq, Debug)]
+pub struct GameSession {
+    /// The copy of the app that turned game mode on.
+    owner: u32,
+    suspended: Vec<u32>,
+    /// The power plan to go back to, as the four parts of its id.
+    power_before: Option<(u32, u16, u16, [u8; 8])>,
+}
+
+const SESSION: &str = "game-session";
+
+impl GameSession {
+    fn is_empty(&self) -> bool {
+        self.suspended.is_empty() && self.power_before.is_none()
+    }
+}
+
+/// Thaws whatever a game mode that never ended left frozen, and puts the power plan back.
+/// Resuming a process that is not suspended does nothing, so a reused pid comes to no harm.
+pub fn recover(dir: &Path) -> bool {
+    let session: GameSession = store::load_from(dir, SESSION);
+    // Another copy that is still running owns this session and will end it itself.
+    if session.is_empty() || crate::system::is_this_app(session.owner) {
+        return false;
+    }
+    let thawed = session.suspended.iter().filter(|pid| suspend_pid(**pid, false)).count();
+    if let Some((a, b, c, d)) = session.power_before {
+        restore_power_plan(&GUID { a, b, c, d });
+    }
+    store::remove_in(dir, SESSION);
+    log_warn!("game mode was left on by a copy that did not close properly: resumed {thawed} of {} apps", session.suspended.len());
+    true
+}
+
 impl Engine {
     pub fn load(app: &AppHandle) -> Self {
-        Self { config: store::load(app, "automation"), ..Default::default() }
+        let dir = store::dir(app);
+        if let Some(dir) = &dir {
+            recover(dir);
+        }
+        Self { config: store::load(app, "automation"), dir, ..Default::default() }
     }
 
     /// The memory clean the user has ticked.
@@ -113,6 +157,11 @@ impl Engine {
         if self.config.power_on_game {
             self.power_before = raise_power_plan();
         }
+        let session =
+            GameSession { owner: std::process::id(), suspended: self.suspended.clone(), power_before: self.power_before.map(|p| (p.a, p.b, p.c, p.d)) };
+        if !session.is_empty() {
+            store::save(app, SESSION, &session);
+        }
         if self.config.clean_on_game {
             let plan = self.config.plan.clone();
             std::thread::spawn(move || clean::run(&plan));
@@ -132,6 +181,9 @@ impl Engine {
         }
         self.game_on = false;
         self.game_name.clear();
+        if let Some(dir) = &self.dir {
+            store::remove_in(dir, SESSION);
+        }
         if let Some(app) = app {
             let _ = app.emit("game-mode", self.game_state());
         }
@@ -155,7 +207,14 @@ impl Engine {
     /// Runs every rule against one sample.
     pub fn tick(&mut self, app: &AppHandle, cpu: f32, mem: f32, gpu_temp: Option<f32>, procs: &[Seen]) {
         let config = self.config.clone();
-        self.check(app, "cpu", &config.cpu, cpu, "Processor is running high", format!("It has been over {:.0}% for {} seconds.", config.cpu.over, config.cpu.secs));
+        self.check(
+            app,
+            "cpu",
+            &config.cpu,
+            cpu,
+            "Processor is running high",
+            format!("It has been over {:.0}% for {} seconds.", config.cpu.over, config.cpu.secs),
+        );
         self.check(app, "mem", &config.mem, mem, "Memory is running high", format!("{mem:.0}% is in use."));
         if let Some(temp) = gpu_temp {
             self.check(app, "gpu", &config.gpu_temp, temp, "Graphics card is hot", format!("It is at {temp:.0} °C."));
@@ -173,7 +232,14 @@ impl Engine {
             }
             for (name, used) in by_name.into_iter().filter(|(_, used)| *used >= config.app.over) {
                 let shown = name.strip_suffix(".exe").unwrap_or(name);
-                self.check(app, &format!("app:{name}"), &config.app, used, &format!("{shown} is using a lot of processor"), format!("{used:.0}% for over {} seconds.", config.app.secs));
+                self.check(
+                    app,
+                    &format!("app:{name}"),
+                    &config.app,
+                    used,
+                    &format!("{shown} is using a lot of processor"),
+                    format!("{used:.0}% for over {} seconds.", config.app.secs),
+                );
             }
         }
 
@@ -255,4 +321,41 @@ pub fn toggle_game(app: &AppHandle) -> GameState {
 #[tauri::command(async)]
 pub fn set_game_mode(app: AppHandle, on: bool) -> GameState {
     switch_game(&app, on)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("taskman-auto-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn nothing_to_recover_without_a_session() {
+        let dir = temp("none");
+        assert!(!recover(&dir));
+    }
+
+    #[test]
+    fn a_left_over_session_is_undone_once() {
+        let dir = temp("left");
+        // Pid 0 can never be opened, so nothing real is touched.
+        store::save_in(&dir, SESSION, &GameSession { owner: 0, suspended: vec![0], power_before: None });
+        assert!(recover(&dir));
+        assert!(!dir.join("game-session.json").exists());
+        assert!(!recover(&dir), "the record is gone, so a second start does nothing");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_session_survives_being_written_and_read() {
+        let dir = temp("roundtrip");
+        let session = GameSession { owner: 7, suspended: vec![10, 20], power_before: Some((1, 2, 3, [4; 8])) };
+        store::save_in(&dir, SESSION, &session);
+        assert_eq!(store::load_from::<GameSession>(&dir, SESSION), session);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

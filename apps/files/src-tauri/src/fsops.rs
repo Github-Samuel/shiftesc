@@ -24,23 +24,13 @@ pub struct Entry {
 }
 
 fn ms(t: io::Result<SystemTime>) -> i64 {
-    t.ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+    t.ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
 pub fn entry_from(name: String, md: &fs::Metadata) -> Entry {
     let attrs = md.file_attributes();
     let dir = attrs & ATTR_DIR != 0;
-    Entry {
-        name,
-        dir,
-        size: if dir { 0 } else { md.len() },
-        modified: ms(md.modified()),
-        created: ms(md.created()),
-        attrs,
-    }
+    Entry { name, dir, size: if dir { 0 } else { md.len() }, modified: ms(md.modified()), created: ms(md.created()), attrs }
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -81,15 +71,8 @@ pub struct Details {
 pub fn details(path: String) -> Result<Details, String> {
     let p = Path::new(&path);
     let md = fs::metadata(p).map_err(err)?;
-    let name = p
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| path.clone());
-    let children = if md.is_dir() {
-        fs::read_dir(p).ok().map(|rd| rd.count() as u64)
-    } else {
-        None
-    };
+    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
+    let children = if md.is_dir() { fs::read_dir(p).ok().map(|rd| rd.count() as u64) } else { None };
     Ok(Details { entry: entry_from(name, &md), accessed: ms(md.accessed()), children })
 }
 
@@ -221,13 +204,7 @@ struct Progress {
 
 const CHUNK: usize = 1 << 20;
 
-fn copy_file(
-    src: &Path,
-    dst: &Path,
-    size: u64,
-    cancel: &AtomicBool,
-    mut tick: impl FnMut(u64),
-) -> io::Result<()> {
+fn copy_file(src: &Path, dst: &Path, size: u64, cancel: &AtomicBool, mut tick: impl FnMut(u64)) -> io::Result<()> {
     if size < 8 * CHUNK as u64 {
         fs::copy(src, dst)?;
         tick(size);
@@ -255,13 +232,7 @@ fn copy_file(
     Ok(())
 }
 
-fn run_transfer(
-    app: &AppHandle,
-    cancel: &AtomicBool,
-    p: &mut Progress,
-    sources: Vec<String>,
-    conflict: &str,
-) -> Result<(), String> {
+fn run_transfer(app: &AppHandle, cancel: &AtomicBool, p: &mut Progress, sources: Vec<String>, conflict: &str) -> Result<(), String> {
     let dest = PathBuf::from(&p.dest);
     let mut plan = Plan::default();
 
@@ -339,15 +310,7 @@ fn run_transfer(
 }
 
 #[tauri::command]
-pub fn transfer(
-    app: AppHandle,
-    jobs: State<Jobs>,
-    id: String,
-    sources: Vec<String>,
-    dest: String,
-    mv: bool,
-    conflict: String,
-) {
+pub fn transfer(app: AppHandle, jobs: State<Jobs>, id: String, sources: Vec<String>, dest: String, mv: bool, conflict: String) {
     let flag = jobs.start(&id);
     std::thread::spawn(move || {
         let mut p = Progress { id: id.clone(), state: "running", mv, dest, ..Default::default() };
@@ -379,11 +342,7 @@ pub fn read_text(path: String, max: usize) -> Result<TextPreview, String> {
     file.read_exact(&mut buf).map_err(err)?;
     let binary = buf.iter().take(8192).any(|b| *b == 0);
     Ok(TextPreview {
-        text: if binary {
-            String::new()
-        } else {
-            String::from_utf8_lossy(&buf).trim_start_matches('\u{feff}').to_string()
-        },
+        text: if binary { String::new() } else { String::from_utf8_lossy(&buf).trim_start_matches('\u{feff}').to_string() },
         truncated: len > max,
         binary,
     })
@@ -404,12 +363,7 @@ pub fn hash_file(path: String) -> Result<String, String> {
     Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn zip_add(
-    zip: &mut zip::ZipWriter<fs::File>,
-    path: &Path,
-    name: &str,
-    opts: zip::write::SimpleFileOptions,
-) -> Result<(), String> {
+fn zip_add(zip: &mut zip::ZipWriter<fs::File>, path: &Path, name: &str, opts: zip::write::SimpleFileOptions) -> Result<(), String> {
     let md = fs::symlink_metadata(path).map_err(err)?;
     let attrs = md.file_attributes();
     if attrs & ATTR_DIR != 0 {
@@ -438,9 +392,7 @@ pub fn zip_create(sources: Vec<String>, dest_dir: String, name: String) -> Resul
         target = unique_name(dest_dir, &name, false);
     }
     let mut zip = zip::ZipWriter::new(fs::File::create(&target).map_err(err)?);
-    let opts = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated)
-        .large_file(true);
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(true);
     for s in &sources {
         let p = Path::new(s);
         let Some(n) = p.file_name() else { continue };

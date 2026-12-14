@@ -53,20 +53,18 @@ fn available_memory() -> u64 {
     sys.available_memory()
 }
 
+/// Whether a process is one the user said to leave alone.
+fn spared(exclude: &[String], name: &str) -> bool {
+    exclude.iter().any(|x| x.eq_ignore_ascii_case(name))
+}
+
 fn trim(plan: &Plan) -> u32 {
     let pids: Vec<u32> = match &plan.pids {
         Some(pids) => pids.clone(),
         None => {
             let mut sys = System::new();
             sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-            sys.processes()
-                .iter()
-                .filter(|(_, p)| {
-                    let name = p.name().to_string_lossy();
-                    !plan.exclude.iter().any(|x| x.eq_ignore_ascii_case(&name))
-                })
-                .map(|(pid, _)| pid.as_u32())
-                .collect()
+            sys.processes().iter().filter(|(_, p)| !spared(&plan.exclude, &p.name().to_string_lossy())).map(|(pid, _)| pid.as_u32()).collect()
         }
     };
     let mut trimmed = 0;
@@ -156,7 +154,8 @@ pub fn run(plan: &Plan) -> Cleaned {
         steps.push(Step { id: "apps", ok: trimmed > 0, note: format!("{trimmed} processes trimmed") });
     }
     // Standby goes last so pages the earlier steps pushed there are freed too.
-    let system_steps: [(&'static str, bool, &dyn Fn() -> Result<(), String>); 4] = [
+    type SystemStep<'a> = (&'static str, bool, &'a dyn Fn() -> Result<(), String>);
+    let system_steps: [SystemStep; 4] = [
         ("fileCache", plan.file_cache, &file_cache),
         ("modified", plan.modified, &|| memory_list(FLUSH_MODIFIED_LIST)),
         ("standbyLow", plan.standby_low && !plan.standby, &|| memory_list(PURGE_LOW_PRIORITY_STANDBY_LIST)),
@@ -218,5 +217,46 @@ pub fn watcher(app: AppHandle, state: AutoState) {
         let result = run(&auto.plan);
         last = Some(Instant::now());
         let _ = app.emit("autoclean", &result);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn processes_to_leave_alone_are_matched_by_whole_name_in_any_case() {
+        let exclude = vec!["GTA5.exe".to_string(), "obs64.exe".to_string()];
+        assert!(spared(&exclude, "gta5.exe") && spared(&exclude, "GTA5.EXE") && spared(&exclude, "obs64.exe"));
+        for other in ["gta5", "gta5.exe.bak", "notgta5.exe", "obs32.exe", ""] {
+            assert!(!spared(&exclude, other), "{other}");
+        }
+        assert!(!spared(&[], "gta5.exe"));
+    }
+
+    #[test]
+    fn a_plan_with_nothing_set_frees_nothing() {
+        let plan: Plan = serde_json::from_str("{}").unwrap();
+        assert!(!plan.apps && !plan.file_cache && !plan.modified && !plan.standby && !plan.standby_low);
+        assert!(plan.pids.is_none() && plan.exclude.is_empty());
+        // Settings that were never saved leave automatic cleaning off.
+        let auto: Auto = serde_json::from_str("{}").unwrap();
+        assert!(!auto.enabled && !auto.plan.apps && !auto.plan.standby);
+    }
+
+    #[test]
+    fn a_plan_is_read_in_the_names_the_interface_sends() {
+        let auto: Auto = serde_json::from_str(
+            r#"{"enabled":true,"threshold":85.5,"cooldownMinutes":10,
+                "plan":{"apps":true,"pids":[1234],"exclude":["game.exe"],"fileCache":true,"modified":true,"standby":false,"standbyLow":true}}"#,
+        )
+        .unwrap();
+        assert!(auto.enabled && auto.threshold == 85.5 && auto.cooldown_minutes == 10);
+        let plan = auto.plan;
+        assert!(plan.apps && plan.file_cache && plan.modified && plan.standby_low && !plan.standby);
+        assert_eq!((plan.pids, plan.exclude), (Some(vec![1234]), vec!["game.exe".to_string()]));
+        // The list of processes to spare survives being saved and loaded.
+        let saved = serde_json::to_string(&Plan { exclude: vec!["game.exe".into()], standby_low: true, ..Default::default() }).unwrap();
+        assert!(saved.contains(r#""standbyLow":true"#) && saved.contains(r#""exclude":["game.exe"]"#), "{saved}");
     }
 }

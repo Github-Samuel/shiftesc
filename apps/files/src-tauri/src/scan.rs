@@ -18,11 +18,7 @@ fn pool() -> &'static rayon::ThreadPool {
     static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
     POOL.get_or_init(|| {
         let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-        rayon::ThreadPoolBuilder::new()
-            .num_threads((n / 2).clamp(2, 8))
-            .thread_name(|i| format!("helm-walk-{i}"))
-            .build()
-            .unwrap()
+        rayon::ThreadPoolBuilder::new().num_threads((n / 2).clamp(2, 8)).thread_name(|i| format!("helm-walk-{i}")).build().unwrap()
     })
 }
 
@@ -109,9 +105,7 @@ fn search_dir(dir: &Path, m: &Matcher, hidden: bool, cancel: &AtomicBool, tx: &S
             }
         }
     }
-    subdirs
-        .par_iter()
-        .for_each_with(tx.clone(), |tx, sub| search_dir(sub, m, hidden, cancel, tx));
+    subdirs.par_iter().for_each_with(tx.clone(), |tx, sub| search_dir(sub, m, hidden, cancel, tx));
 }
 
 const MAX_HITS: usize = 20_000;
@@ -178,10 +172,7 @@ fn dir_size(dir: &Path, cancel: &AtomicBool) -> (u64, u64) {
             count += 1;
         }
     }
-    let (s, c) = subdirs
-        .par_iter()
-        .map(|sub| dir_size(sub, cancel))
-        .reduce(|| (0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+    let (s, c) = subdirs.par_iter().map(|sub| dir_size(sub, cancel)).reduce(|| (0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
     (size + s, count + c)
 }
 

@@ -96,17 +96,21 @@ mod tests {
         let mut net = Net::new();
         assert_eq!(net.since_last(), (0, 0));
         assert!(!net.adapters.is_empty(), "no connected physical adapter found");
-        let names: Vec<String> = net.adapters.iter().map(|row| {
-            let text: Vec<u16> = (0..256).map(|i| field::<u16>(row, 542 + i * 2)).take_while(|c| *c != 0).collect();
-            String::from_utf16_lossy(&text)
-        }).collect();
+        let names: Vec<String> = net
+            .adapters
+            .iter()
+            .map(|row| {
+                let text: Vec<u16> = (0..256).map(|i| field::<u16>(row, 542 + i * 2)).take_while(|c| *c != 0).collect();
+                String::from_utf16_lossy(&text)
+            })
+            .collect();
         println!("adapters: {names:?}");
         let totals = net.last.unwrap();
         println!("totals so far: {} MB in, {} MB out", totals.0 >> 20, totals.1 >> 20);
         assert!(totals.0 > 0);
         // What the previous reader would have summed, for comparison.
         let all = sysinfo::Networks::new_with_refreshed_list();
-        let summed: u64 = all.iter().map(|(_, data)| data.total_received()).sum();
+        let summed: u64 = all.values().map(|data| data.total_received()).sum();
         println!("every interface summed: {} MB in over {} interfaces", summed >> 20, all.len());
     }
 }

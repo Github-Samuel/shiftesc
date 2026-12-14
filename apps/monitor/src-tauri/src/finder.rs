@@ -82,7 +82,13 @@ struct Walk<'a> {
     collect_from: u64,
 }
 
-impl Walk<'_> {
+impl<'a> Walk<'a> {
+    /// A walk that collects every file of at least `min_bytes`, to look for copies among them.
+    /// Empty files are never collected: they are all alike and removing them frees nothing.
+    fn for_copies(finder: &'a Finder, mine: u64, min_bytes: u64) -> Self {
+        Walk { finder, mine, collect_from: min_bytes.max(1) }
+    }
+
     fn stopped(&self) -> bool {
         self.finder.run.load(Ordering::Relaxed) != self.mine
     }
@@ -94,7 +100,7 @@ impl Walk<'_> {
         if size >= LISTED_FROM {
             totals.large.push((size, path.clone()));
             if totals.large.len() > 400 {
-                totals.large.sort_by(|a, b| b.0.cmp(&a.0));
+                totals.large.sort_by_key(|file| std::cmp::Reverse(file.0));
                 totals.large.truncate(100);
             }
         }
@@ -228,12 +234,27 @@ pub fn measure_folder(app: AppHandle, finder: State<FinderState>, path: String) 
     let mine = begin(&finder);
     let finish = report(&app, &finder, mine, "measuring");
     let walk = Walk { finder: &finder, mine, collect_from: 0 };
-    let (dirs, files) = split(&root);
+    let measured = measure(&walk, &root, path);
+    finish();
+    if walk.stopped() {
+        return Err("stopped".into());
+    }
+    Ok(measured)
+}
+
+fn measure(walk: &Walk, root: &Path, path: String) -> Measured {
+    let (dirs, files) = split(root);
     let mut own = Totals::default();
     let mut children: Vec<Child> = Vec::new();
     for entry in files {
         if let Ok(meta) = entry.metadata() {
-            children.push(Child { name: entry.file_name().to_string_lossy().into_owned(), path: entry.path().to_string_lossy().into_owned(), bytes: meta.len(), files: 1, dir: false });
+            children.push(Child {
+                name: entry.file_name().to_string_lossy().into_owned(),
+                path: entry.path().to_string_lossy().into_owned(),
+                bytes: meta.len(),
+                files: 1,
+                dir: false,
+            });
             walk.file(entry.path(), &meta, &mut own);
         }
     }
@@ -246,14 +267,10 @@ pub fn measure_folder(app: AppHandle, finder: State<FinderState>, path: String) 
         large.extend(totals.large);
         children.push(Child { name: name_of(&dir), path: dir.to_string_lossy().into_owned(), bytes: totals.bytes, files: totals.files, dir: true });
     }
-    finish();
-    if walk.stopped() {
-        return Err("stopped".into());
-    }
-    children.sort_by(|a, b| b.bytes.cmp(&a.bytes));
-    large.sort_by(|a, b| b.0.cmp(&a.0));
+    children.sort_by_key(|child| std::cmp::Reverse(child.bytes));
+    large.sort_by_key(|file| std::cmp::Reverse(file.0));
     large.truncate(60);
-    Ok(Measured { path, bytes, files: count, denied, children, largest: large.into_iter().map(|(size, p)| (p.to_string_lossy().into_owned(), size)).collect() })
+    Measured { path, bytes, files: count, denied, children, largest: large.into_iter().map(|(size, p)| (p.to_string_lossy().into_owned(), size)).collect() }
 }
 
 /// Ends whichever search is running.
@@ -326,18 +343,8 @@ pub fn find_duplicates(app: AppHandle, finder: State<FinderState>, path: String,
     }
     let mine = begin(&finder);
     let finish = report(&app, &finder, mine, "measuring");
-    let walk = Walk { finder: &finder, mine, collect_from: min_bytes.max(1) };
-    let (dirs, files) = split(&root);
-    let mut own = Totals::default();
-    for entry in files {
-        if let Ok(meta) = entry.metadata() {
-            walk.file(entry.path(), &meta, &mut own);
-        }
-    }
-    let mut by_size: HashMap<u64, Vec<PathBuf>> = HashMap::new();
-    for (size, file) in own.sized.into_iter().chain(walk.each(dirs).into_iter().flat_map(|(_, totals)| totals.sized)) {
-        by_size.entry(size).or_default().push(file);
-    }
+    let walk = Walk::for_copies(&finder, mine, min_bytes);
+    let by_size = by_size(&walk, &root);
     finish();
     if walk.stopped() {
         return Err("stopped".into());
@@ -348,14 +355,40 @@ pub fn find_duplicates(app: AppHandle, finder: State<FinderState>, path: String,
     finder.files.store(0, Ordering::Relaxed);
     finder.bytes.store(0, Ordering::Relaxed);
     let finish = report(&app, &finder, mine, "comparing");
+    let found = copies(by_size, &finder, mine);
+    finish();
+    if walk.stopped() {
+        return Err("stopped".into());
+    }
+    Ok(ranked(found))
+}
+
+/// Every file under `root` the walk collects, by its size.
+fn by_size(walk: &Walk, root: &Path) -> HashMap<u64, Vec<PathBuf>> {
+    let (dirs, files) = split(root);
+    let mut own = Totals::default();
+    for entry in files {
+        if let Ok(meta) = entry.metadata() {
+            walk.file(entry.path(), &meta, &mut own);
+        }
+    }
+    let mut by_size: HashMap<u64, Vec<PathBuf>> = HashMap::new();
+    for (size, file) in own.sized.into_iter().chain(walk.each(dirs).into_iter().flat_map(|(_, totals)| totals.sized)) {
+        by_size.entry(size).or_default().push(file);
+    }
+    by_size
+}
+
+/// The sets of files with the same contents, in no order.
+fn copies(by_size: HashMap<u64, Vec<PathBuf>>, finder: &Finder, mine: u64) -> Vec<Copies> {
     let queue = Mutex::new(by_size.into_iter().filter(|(_, files)| files.len() > 1));
     let found = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..WORKERS {
             scope.spawn(|| loop {
                 let Some((size, files)) = queue.lock().unwrap().next() else { break };
-                for alike in same(files, Some(64 << 10), &finder, mine) {
-                    let sets = if size <= 64 << 10 { vec![alike] } else { same(alike, None, &finder, mine) };
+                for alike in same(files, Some(64 << 10), finder, mine) {
+                    let sets = if size <= 64 << 10 { vec![alike] } else { same(alike, None, finder, mine) };
                     for set in sets {
                         found.lock().unwrap().push(Copies { bytes: size, paths: set.into_iter().map(|p| p.to_string_lossy().into_owned()).collect() });
                     }
@@ -363,18 +396,17 @@ pub fn find_duplicates(app: AppHandle, finder: State<FinderState>, path: String,
             });
         }
     });
-    finish();
-    if walk.stopped() {
-        return Err("stopped".into());
-    }
-    let mut found = found.into_inner().unwrap();
+    found.into_inner().unwrap()
+}
+
+fn ranked(mut found: Vec<Copies>) -> Vec<Copies> {
     for copies in &mut found {
         copies.paths.sort();
     }
     // The sets wasting the most space come first.
-    found.sort_by(|a, b| (b.bytes * (b.paths.len() as u64 - 1)).cmp(&(a.bytes * (a.paths.len() as u64 - 1))));
+    found.sort_by_key(|set| std::cmp::Reverse(set.bytes * (set.paths.len() as u64 - 1)));
     found.truncate(300);
-    Ok(found)
+    found
 }
 
 /// Moves files or folders to the Recycle Bin, where they can still be restored.
@@ -382,8 +414,10 @@ pub fn find_duplicates(app: AppHandle, finder: State<FinderState>, path: String,
 pub fn recycle(paths: Vec<String>) -> Result<u32, String> {
     const FO_DELETE: u32 = 3;
     // Allow undo, and no confirmation, progress window or error box of Windows' own.
-    const FLAGS: u16 = 0x40 | 0x10 | 0x4 | 0x400;
-    let existing: Vec<&String> = paths.iter().filter(|p| Path::new(p).exists()).collect();
+    // The last flag makes Windows ask before destroying what cannot go to the bin (too big
+    // for it, or a drive without one), which would otherwise happen silently.
+    const FLAGS: u16 = 0x40 | 0x10 | 0x4 | 0x400 | 0x4000;
+    let existing: Vec<&String> = paths.iter().filter(|p| Path::new(p).is_absolute() && Path::new(p).exists()).collect();
     if existing.is_empty() {
         return Ok(0);
     }
@@ -394,7 +428,8 @@ pub fn recycle(paths: Vec<String>) -> Result<u32, String> {
         from.push(0);
     }
     from.push(0);
-    let mut op = SHFILEOPSTRUCTW { hwnd: null_mut(), func: FO_DELETE, from: from.as_ptr(), to: null(), flags: FLAGS, aborted: 0, mappings: null_mut(), title: null() };
+    let mut op =
+        SHFILEOPSTRUCTW { hwnd: null_mut(), func: FO_DELETE, from: from.as_ptr(), to: null(), flags: FLAGS, aborted: 0, mappings: null_mut(), title: null() };
     let status = unsafe { SHFileOperationW(&mut op) };
     let gone = existing.iter().filter(|p| !Path::new(p).exists()).count() as u32;
     if gone == 0 && status != 0 {
@@ -455,5 +490,208 @@ mod tests {
         assert_eq!(all.len(), 1);
         assert_eq!((all[0].1.bytes, all[0].1.files), (1500, 2));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn fresh(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("helm-finder-test-{name}-{}", std::process::id()));
+        clear(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    /// Removes a test folder. A link at its top goes first, so nothing is deleted through it.
+    fn clear(root: &Path) {
+        let _ = std::fs::remove_dir(root.join("link"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    fn put(path: &Path, bytes: usize, fill: u8) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, vec![fill; bytes]).unwrap();
+    }
+
+    fn junction(link: &Path, target: &Path) -> bool {
+        std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(link).arg(target).output().is_ok_and(|out| out.status.success()) && link.exists()
+    }
+
+    /// What a search for copies of at least `min_bytes` reports: each set's size and file names.
+    fn duplicates(root: &Path, min_bytes: u64) -> Vec<(u64, Vec<String>)> {
+        let finder = Finder::default();
+        let mine = begin(&finder);
+        let walk = Walk::for_copies(&finder, mine, min_bytes);
+        let found = ranked(copies(by_size(&walk, root), &finder, mine));
+        found.into_iter().map(|set| (set.bytes, set.paths.iter().map(|path| name_of(Path::new(path))).collect())).collect()
+    }
+
+    #[test]
+    fn copies_are_found_at_the_top_and_in_folders_but_not_below_the_smallest_size() {
+        let root = fresh("copies");
+        put(&root.join("a.bin"), 5000, 3);
+        put(&root.join(r"sub\deep\b.bin"), 5000, 3);
+        // The same size, with other contents from the first byte or only in the last.
+        put(&root.join("other.bin"), 5000, 4);
+        let mut nearly = vec![3u8; 5000];
+        nearly[4999] = 0;
+        std::fs::write(root.join(r"sub\nearly.bin"), nearly).unwrap();
+        put(&root.join("small.bin"), 100, 9);
+        put(&root.join(r"sub\small-too.bin"), 100, 9);
+        let names = |names: &[&str]| -> Vec<String> { names.iter().map(|name| name.to_string()).collect() };
+        assert_eq!(duplicates(&root, 1000), [(5000, names(&["a.bin", "b.bin"]))]);
+        // The smallest size counts itself in.
+        assert_eq!(duplicates(&root, 5000).len(), 1);
+        assert!(duplicates(&root, 5001).is_empty());
+        assert_eq!(duplicates(&root, 100), [(5000, names(&["a.bin", "b.bin"])), (100, names(&["small.bin", "small-too.bin"]))]);
+        // Looking changes nothing.
+        assert_eq!(std::fs::read(root.join("a.bin")).unwrap(), vec![3u8; 5000]);
+        clear(&root);
+    }
+
+    #[test]
+    fn two_names_for_one_file_are_not_copies() {
+        let root = fresh("hardlinks");
+        put(&root.join("one.bin"), 3000, 5);
+        std::fs::hard_link(root.join("one.bin"), root.join("two.bin")).unwrap();
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::hard_link(root.join("one.bin"), root.join(r"sub\three.bin")).unwrap();
+        // Deleting any of them would free nothing, so there is nothing to offer.
+        assert!(duplicates(&root, 1).is_empty());
+        let open = |name: &str| identity(&std::fs::File::open(root.join(name)).unwrap());
+        assert!(open("one.bin").is_some() && open("one.bin") == open(r"sub\three.bin"));
+
+        put(&root.join("copy.bin"), 3000, 5);
+        assert_ne!(open("one.bin"), open("copy.bin"));
+        let found = duplicates(&root, 1);
+        assert_eq!(found.len(), 1);
+        // The real copy and one name of the linked file, never two names of it.
+        assert_eq!(found[0].1.len(), 2, "{found:?}");
+        assert!(found[0].1.contains(&"copy.bin".to_string()));
+        clear(&root);
+    }
+
+    #[test]
+    fn empty_files_are_never_copies_of_each_other() {
+        let root = fresh("empty");
+        put(&root.join("a.txt"), 0, 0);
+        put(&root.join("b.txt"), 0, 0);
+        put(&root.join(r"sub\c.txt"), 0, 0);
+        assert!(duplicates(&root, 0).is_empty());
+        clear(&root);
+    }
+
+    #[test]
+    fn the_set_wasting_the_most_space_comes_first() {
+        let root = fresh("ranked");
+        for name in ["1.bin", "2.bin", "3.bin"] {
+            put(&root.join("three").join(name), 2000, 5);
+        }
+        for name in ["1.bin", "2.bin"] {
+            put(&root.join("two").join(name), 3000, 6);
+        }
+        // Two spare copies of 2000 bytes waste more than one spare copy of 3000.
+        let found = duplicates(&root, 1);
+        assert_eq!(found.iter().map(|(bytes, names)| (*bytes, names.len())).collect::<Vec<_>>(), [(2000, 3), (3000, 2)]);
+        clear(&root);
+    }
+
+    #[test]
+    fn files_behind_a_link_are_neither_measured_nor_compared() {
+        let root = fresh("links");
+        let outside = fresh("links-outside");
+        put(&root.join("a.bin"), 2000, 7);
+        put(&root.join(r"sub\b.bin"), 10, 1);
+        put(&outside.join("copy.bin"), 2000, 7);
+        // Where a link can't be made the rest still holds, there is just less to prove.
+        let linked = junction(&root.join("link"), &outside);
+        assert!(duplicates(&root, 1).is_empty(), "linked: {linked}");
+        let finder = Finder::default();
+        let walk = Walk { finder: &finder, mine: begin(&finder), collect_from: 0 };
+        let measured = measure(&walk, &root, String::new());
+        assert_eq!((measured.bytes, measured.files), (2010, 2));
+        assert!(measured.children.iter().all(|child| child.name != "link"));
+        clear(&root);
+        assert!(outside.join("copy.bin").exists());
+        clear(&outside);
+    }
+
+    #[test]
+    fn a_stopped_search_reads_nothing_more() {
+        let root = fresh("stopped");
+        put(&root.join(r"sub\a.bin"), 2000, 7);
+        put(&root.join(r"sub\b.bin"), 2000, 7);
+        let finder = Finder::default();
+        let mine = begin(&finder);
+        let walk = Walk::for_copies(&finder, mine, 1);
+        let sized = by_size(&walk, &root);
+        assert_eq!(sized.get(&2000).map(Vec::len), Some(2));
+        // What pressing Stop, or starting another search, does.
+        finder.run.fetch_add(1, Ordering::Relaxed);
+        assert!(walk.stopped());
+        assert!(copies(sized, &finder, mine).is_empty());
+        assert!(by_size(&walk, &root).is_empty());
+        clear(&root);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_opened_is_left_out_of_the_comparison() {
+        let root = fresh("missing");
+        put(&root.join("a.bin"), 500, 2);
+        put(&root.join("b.bin"), 500, 2);
+        let finder = Finder::default();
+        let mine = begin(&finder);
+        let sets = same(vec![root.join("gone.bin"), root.join("a.bin"), root.join("b.bin")], None, &finder, mine);
+        assert_eq!(sets.len(), 1);
+        assert_eq!(sets[0].len(), 2);
+        // A file with no twin left is not a set.
+        assert!(same(vec![root.join("gone.bin"), root.join("a.bin")], None, &finder, mine).is_empty());
+        clear(&root);
+    }
+
+    #[test]
+    fn a_folder_is_measured_with_what_is_inside_it_biggest_first() {
+        const MB: usize = 1 << 20;
+        let root = fresh("measure");
+        put(&root.join("small.txt"), 10, 1);
+        put(&root.join(r"big\a.bin"), MB, 1);
+        put(&root.join(r"big\deep\b.bin"), MB - 1, 1);
+        put(&root.join(r"mid\c.bin"), 5000, 1);
+        std::fs::create_dir_all(root.join("empty")).unwrap();
+        let finder = Finder::default();
+        let walk = Walk { finder: &finder, mine: begin(&finder), collect_from: 0 };
+        let measured = measure(&walk, &root, "shown".into());
+        let total = (2 * MB - 1 + 5010) as u64;
+        assert_eq!((measured.path.as_str(), measured.bytes, measured.files, measured.denied), ("shown", total, 4, 0));
+        let children: Vec<(&str, u64, u64, bool)> = measured.children.iter().map(|child| (child.name.as_str(), child.bytes, child.files, child.dir)).collect();
+        assert_eq!(children, [("big", (2 * MB - 1) as u64, 2, true), ("mid", 5000, 1, true), ("small.txt", 10, 1, false), ("empty", 0, 0, true)]);
+        assert_eq!(measured.children[0].path, root.join("big").to_string_lossy());
+        // Only files of a megabyte or more are listed among the largest.
+        assert_eq!(measured.largest, [(root.join(r"big\a.bin").to_string_lossy().into_owned(), MB as u64)]);
+        // What the progress line shows adds up to the same.
+        assert_eq!((finder.files.load(Ordering::Relaxed), finder.bytes.load(Ordering::Relaxed)), (3, total - 10));
+        clear(&root);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_is_counted_not_fatal() {
+        let root = fresh("denied");
+        put(&root.join(r"there\a.bin"), 10, 1);
+        let finder = Finder::default();
+        let walk = Walk { finder: &finder, mine: begin(&finder), collect_from: 0 };
+        let all = walk.each(vec![root.join("there"), root.join("not-there")]);
+        assert_eq!((all[0].1.bytes, all[0].1.denied), (10, 0));
+        assert_eq!((all[1].1.bytes, all[1].1.denied), (0, 1));
+        clear(&root);
+    }
+
+    #[test]
+    fn recycling_nothing_that_exists_does_nothing() {
+        let gone = std::env::temp_dir().join(format!("helm-finder-test-never-made-{}", std::process::id()));
+        assert_eq!(recycle(vec![gone.to_string_lossy().into_owned(), String::new()]), Ok(0));
+        assert_eq!(recycle(Vec::new()), Ok(0));
+    }
+
+    #[test]
+    fn a_drive_is_named_by_its_whole_path() {
+        assert_eq!(name_of(Path::new(r"C:\Users\me\file.txt")), "file.txt");
+        assert_eq!(name_of(Path::new(r"C:\")), r"C:\");
     }
 }

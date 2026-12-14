@@ -11,13 +11,10 @@ use tauri::UriSchemeResponder;
 use windows::core::HSTRING;
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::{
-    CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
-    BITMAPINFOHEADER, DIB_RGB_COLORS, HGDIOBJ,
+    CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, HGDIOBJ,
 };
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
-use windows::Win32::UI::Shell::{
-    IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK, SIIGBF_RESIZETOFIT,
-};
+use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK, SIIGBF_RESIZETOFIT};
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -56,11 +53,8 @@ fn percent_decode(s: &str) -> String {
 }
 
 unsafe fn shell_image(path: &str, px: i32) -> Result<(Vec<u8>, u32, u32), String> {
-    let factory: IShellItemImageFactory =
-        SHCreateItemFromParsingName(&HSTRING::from(path), None).map_err(err)?;
-    let hbmp = factory
-        .GetImage(SIZE { cx: px, cy: px }, SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK)
-        .map_err(err)?;
+    let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path), None).map_err(err)?;
+    let hbmp = factory.GetImage(SIZE { cx: px, cy: px }, SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK).map_err(err)?;
     let obj = HGDIOBJ(hbmp.0);
 
     let mut bm = BITMAP::default();
@@ -82,7 +76,12 @@ unsafe fn shell_image(path: &str, px: i32) -> Result<(Vec<u8>, u32, u32), String
         },
         ..Default::default()
     };
-    let mut px_buf = vec![0u8; (w * h * 4) as usize];
+    // The size was asked for, but the answer is Windows': don't trust it to be small.
+    let Some(bytes) = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4)).filter(|n| *n <= 64 << 20) else {
+        let _ = DeleteObject(obj);
+        return Err("image too large".into());
+    };
+    let mut px_buf = vec![0u8; bytes];
     let dc = CreateCompatibleDC(None);
     let lines = GetDIBits(dc, hbmp, 0, h, Some(px_buf.as_mut_ptr() as *mut c_void), &mut info, DIB_RGB_COLORS);
     let _ = DeleteDC(dc);
@@ -93,8 +92,8 @@ unsafe fn shell_image(path: &str, px: i32) -> Result<(Vec<u8>, u32, u32), String
 
     // BGRA with premultiplied alpha -> straight RGBA. Images without an alpha
     // channel come back with alpha 0 everywhere, which means "opaque".
-    let opaque = px_buf.chunks_exact(4).all(|p| p[3] == 0);
-    for p in px_buf.chunks_exact_mut(4) {
+    let opaque = px_buf.as_chunks::<4>().0.iter().all(|p| p[3] == 0);
+    for p in px_buf.as_chunks_mut::<4>().0 {
         p.swap(0, 2);
         if opaque {
             p[3] = 255;
@@ -132,7 +131,11 @@ pub fn thumb_protocol(request: Request<Vec<u8>>, responder: UriSchemeResponder) 
                 _ => {}
             }
         }
-        let png = unsafe { shell_image(&path, size) }.and_then(|(px, w, h)| encode_png(&px, w, h));
+        // Only files on this PC's own drives. A network path would make Windows reach out to
+        // another machine, with this user's sign-in, just to draw an icon.
+        let local = path.as_bytes().get(1) == Some(&b':') && !path.starts_with("\\\\");
+        let image = if local { unsafe { shell_image(&path, size) } } else { Err("not a local file".into()) };
+        let png = image.and_then(|(px, w, h)| encode_png(&px, w, h));
         let response = match png {
             Ok(bytes) => Response::builder()
                 .header("Content-Type", "image/png")

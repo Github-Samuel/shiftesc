@@ -133,3 +133,19 @@ pub fn details(pid: u32, deep: bool) -> Option<Details> {
         connections: if deep { connections(pid) } else { Vec::new() },
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses_and_ports_are_read_in_network_order() {
+        // Windows hands both over as they travel on the wire, whatever this machine's own order.
+        let addr = u32::from_ne_bytes([192, 168, 1, 20]);
+        assert_eq!(endpoint(addr, u32::from(443u16.to_be())), "192.168.1.20:443");
+        assert_eq!(endpoint(u32::from_ne_bytes([127, 0, 0, 1]), u32::from(8080u16.to_be())), "127.0.0.1:8080");
+        assert_eq!(endpoint(0, 0), "0.0.0.0:0");
+        // Only the low half of the port field means anything.
+        assert_eq!(endpoint(addr, 0xABCD_0000 | u32::from(65535u16.to_be())), "192.168.1.20:65535");
+    }
+}

@@ -21,20 +21,8 @@ struct Source {
 }
 
 const SOURCES: [Source; 5] = [
-    Source {
-        id: "user",
-        hive: HKEY_CURRENT_USER,
-        run: Some(r"Software\Microsoft\Windows\CurrentVersion\Run"),
-        approved: "Run",
-        label: "Your account",
-    },
-    Source {
-        id: "machine",
-        hive: HKEY_LOCAL_MACHINE,
-        run: Some(r"Software\Microsoft\Windows\CurrentVersion\Run"),
-        approved: "Run",
-        label: "All users",
-    },
+    Source { id: "user", hive: HKEY_CURRENT_USER, run: Some(r"Software\Microsoft\Windows\CurrentVersion\Run"), approved: "Run", label: "Your account" },
+    Source { id: "machine", hive: HKEY_LOCAL_MACHINE, run: Some(r"Software\Microsoft\Windows\CurrentVersion\Run"), approved: "Run", label: "All users" },
     Source {
         id: "machine32",
         hive: HKEY_LOCAL_MACHINE,
@@ -86,19 +74,20 @@ fn program(command: &str) -> String {
     if let Some(quoted) = command.strip_prefix('"') {
         return quoted.split('"').next().unwrap_or_default().to_string();
     }
-    match command.to_lowercase().find(".exe") {
+    // Lower-cased letter by letter in ASCII only, so the position found is a position in `command` too.
+    match command.to_ascii_lowercase().find(".exe") {
         Some(end) => command[..end + 4].to_string(),
         None => command.split(' ').next().unwrap_or_default().to_string(),
     }
 }
 
 fn is_enabled(approved: &Option<RegKey>, name: &str) -> bool {
-    // An odd first byte means off. No value at all means nobody has turned it off.
-    approved
-        .as_ref()
-        .and_then(|k| k.get_raw_value(name).ok())
-        .and_then(|v| v.bytes.first().copied())
-        .is_none_or(|b| b % 2 == 0)
+    flag_enabled(approved.as_ref().and_then(|k| k.get_raw_value(name).ok()).and_then(|v| v.bytes.first().copied()))
+}
+
+/// An odd first byte means off. No value at all means nobody has turned it off.
+fn flag_enabled(first: Option<u8>) -> bool {
+    first.is_none_or(|b| b % 2 == 0)
 }
 
 #[tauri::command(async)]
@@ -156,6 +145,32 @@ fn between<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
     Some(&xml[start..start + xml[start..].find(&format!("</{tag}>"))?])
 }
 
+/// Text from a file Windows wrote as UTF-16.
+fn utf16(bytes: &[u8]) -> String {
+    let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+    String::from_utf16_lossy(&units)
+}
+
+/// What a task's file says about it.
+struct Task {
+    command: String,
+    path: String,
+    enabled: bool,
+}
+
+/// Reads a task's XML. Nothing for a task that doesn't run at sign-in or at boot, or runs no program.
+fn parse_task(xml: &str) -> Option<Task> {
+    if !xml.contains("<LogonTrigger") && !xml.contains("<BootTrigger") {
+        return None;
+    }
+    let command = between(xml, "Command")?;
+    Some(Task {
+        command: format!("{command} {}", between(xml, "Arguments").unwrap_or_default()).trim().to_string(),
+        path: program(command),
+        enabled: !between(xml, "Settings").is_some_and(|s| s.contains("<Enabled>false</Enabled>")),
+    })
+}
+
 /// Adds scheduled tasks that run at sign-in or at boot. Windows' own tasks are left out:
 /// there are hundreds and turning them off breaks things.
 fn scheduled_tasks(apps: &mut Vec<StartupApp>) {
@@ -172,20 +187,15 @@ fn scheduled_tasks(apps: &mut Vec<StartupApp>) {
             }
             // Task files are UTF-16 XML.
             let Ok(bytes) = std::fs::read(&path) else { continue };
-            let units: Vec<u16> = bytes.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
-            let xml = String::from_utf16_lossy(&units);
-            if !xml.contains("<LogonTrigger") && !xml.contains("<BootTrigger") {
-                continue;
-            }
-            let Some(command) = between(&xml, "Command") else { continue };
-            let task = format!(r"\{}", path.strip_prefix(&root).unwrap_or(&path).to_string_lossy());
+            let Some(task) = parse_task(&utf16(&bytes)) else { continue };
+            let name = format!(r"\{}", path.strip_prefix(&root).unwrap_or(&path).to_string_lossy());
             apps.push(StartupApp {
-                id: format!("task|{task}"),
+                id: format!("task|{name}"),
                 name: entry.file_name().to_string_lossy().into_owned(),
-                command: format!("{command} {}", between(&xml, "Arguments").unwrap_or_default()).trim().to_string(),
-                path: program(command),
+                command: task.command,
+                path: task.path,
                 source: "Scheduled task",
-                enabled: !between(&xml, "Settings").is_some_and(|s| s.contains("<Enabled>false</Enabled>")),
+                enabled: task.enabled,
                 admin: true,
             });
         }
@@ -196,6 +206,11 @@ fn scheduled_tasks(apps: &mut Vec<StartupApp>) {
 pub fn set_startup(id: String, enabled: bool) -> Result<(), String> {
     let (source_id, name) = id.split_once('|').ok_or("unknown entry")?;
     if source_id == "task" {
+        // A task's name is its path in the task library. Anything else would be read by
+        // schtasks as another switch.
+        if !name.starts_with('\\') || name.contains('"') {
+            return Err("unknown entry".into());
+        }
         let output = std::process::Command::new("schtasks")
             .args(["/change", "/tn", name, if enabled { "/enable" } else { "/disable" }])
             .creation_flags(0x0800_0000)
@@ -263,8 +278,7 @@ pub fn startup_impact() -> Result<Vec<Impact>, String> {
         .ok_or("Windows hasn't measured a startup yet.")?;
     let bytes = std::fs::read(newest.path()).map_err(|_| "admin".to_string())?;
     // The file is UTF-16 with a byte-order mark.
-    let units: Vec<u16> = bytes.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
-    Ok(parse_impact(String::from_utf16_lossy(&units).trim_start_matches('\u{feff}')))
+    Ok(parse_impact(utf16(&bytes).trim_start_matches('\u{feff}')))
 }
 
 #[cfg(test)]
@@ -284,5 +298,128 @@ mod tests {
         assert_eq!(all.len(), 2);
         assert_eq!((all[0].path.as_str(), all[0].cpu_ms, all[0].disk_bytes), (r"c:\program files\app\app.exe", 1502, 5000001));
         assert_eq!((all[1].cpu_ms, all[1].disk_bytes), (0, 0));
+    }
+
+    #[test]
+    fn records_without_a_name_or_a_number_are_read_as_far_as_they_go() {
+        assert!(parse_impact("").is_empty());
+        assert!(parse_impact("<StartupData></StartupData>").is_empty());
+        let xml = r#"<Process PID="1"><CpuUsage Units="us">5000</CpuUsage></Process>
+<Process Name="C:\A\A.EXE"><CpuUsage Units="us">not a number</CpuUsage><DiskUsage Units="bytes"> 42 </DiskUsage></Process>
+<Process Name="C:\B\b.exe"><CpuUsage Units="us">999999"#;
+        let all = parse_impact(xml);
+        assert_eq!(all.iter().map(|i| (i.path.as_str(), i.cpu_ms, i.disk_bytes)).collect::<Vec<_>>(), [(r"c:\a\a.exe", 0, 42), (r"c:\b\b.exe", 999, 0)]);
+        assert_eq!(reading("<Other>5</Other>", "CpuUsage"), 0);
+        assert_eq!(reading("<CpuUsage", "CpuUsage"), 0);
+    }
+
+    #[test]
+    fn the_program_is_cut_out_of_a_startup_command() {
+        assert_eq!(program(r#""C:\Program Files\App\app.exe" --minimized"#), r"C:\Program Files\App\app.exe");
+        assert_eq!(program(r"  C:\Program Files\App\app.exe --minimized"), r"C:\Program Files\App\app.exe");
+        assert_eq!(program(r"C:\Tools\APP.EXE /s"), r"C:\Tools\APP.EXE");
+        assert_eq!(program(r"C:\Tools\app.exe"), r"C:\Tools\app.exe");
+        assert_eq!(program("rundll32 shell32.dll,Control_RunDLL"), "rundll32");
+        assert_eq!(program(r#""C:\never closed\app.exe"#), r"C:\never closed\app.exe");
+        assert_eq!(program(""), "");
+    }
+
+    #[test]
+    fn a_program_path_with_letters_that_change_size_in_lower_case_is_cut_in_the_right_place() {
+        // A Turkish capital I with a dot is two bytes and its lower case three, the Kelvin sign
+        // three and its lower case one: positions in the lower-cased text are not positions here.
+        assert_eq!(program("C:\\\u{130}\u{15f}\\app.exe -silent"), "C:\\\u{130}\u{15f}\\app.exe");
+        assert_eq!(program("C:\\\u{212a}\u{212a}\\a.exe\u{e9}\u{e9}"), "C:\\\u{212a}\u{212a}\\a.exe");
+    }
+
+    #[test]
+    fn folders_named_between_percent_signs_are_filled_in() {
+        let windows = std::env::var("SystemRoot").unwrap();
+        assert_eq!(expand_env(r"%SystemRoot%\System32\x.exe"), format!(r"{windows}\System32\x.exe"));
+        assert_eq!(expand_env("%systemroot%|%SystemRoot%"), format!("{windows}|{windows}"));
+        // A name Windows doesn't know is left as written, and so is a lone percent sign.
+        assert_eq!(expand_env(r"%HELM_TEST_NO_SUCH_NAME%\x.exe -a"), r"%HELM_TEST_NO_SUCH_NAME%\x.exe -a");
+        assert_eq!(expand_env("app.exe --volume 100%"), "app.exe --volume 100%");
+        assert_eq!(expand_env("%%"), "%%");
+        assert_eq!(expand_env(""), "");
+        assert_eq!(program(r"%SystemRoot%\System32\cmd.exe /c start"), format!(r"{windows}\System32\cmd.exe"));
+    }
+
+    #[test]
+    fn text_between_tags_is_found_only_when_both_are_there() {
+        assert_eq!(between("<a><Command>x.exe</Command></a>", "Command"), Some("x.exe"));
+        assert_eq!(between("<Command></Command>", "Command"), Some(""));
+        assert_eq!(between("<Command>x.exe", "Command"), None);
+        assert_eq!(between("x.exe</Command>", "Command"), None);
+        assert_eq!(between("<Commands>x</Commands>", "Command"), None);
+    }
+
+    fn task_xml(trigger: &str, settings: &str, exec: &str) -> String {
+        format!("\u{feff}<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task><Triggers>{trigger}</Triggers><Settings>{settings}</Settings><Actions><Exec>{exec}</Exec></Actions></Task>")
+    }
+
+    #[test]
+    fn a_task_that_runs_at_sign_in_or_boot_is_read() {
+        let task = parse_task(&task_xml(
+            "<LogonTrigger><Enabled>true</Enabled></LogonTrigger>",
+            "<Enabled>true</Enabled>",
+            r#"<Command>"C:\Program Files\Up\updater.exe"</Command><Arguments>/silent /boot</Arguments>"#,
+        ))
+        .unwrap();
+        assert_eq!(
+            (task.command.as_str(), task.path.as_str(), task.enabled),
+            (r#""C:\Program Files\Up\updater.exe" /silent /boot"#, r"C:\Program Files\Up\updater.exe", true)
+        );
+        let task = parse_task(&task_xml("<BootTrigger />", "<Hidden>true</Hidden><Enabled>false</Enabled>", r"<Command>C:\Tools\sync.exe</Command>")).unwrap();
+        assert_eq!((task.command.as_str(), task.path.as_str(), task.enabled), (r"C:\Tools\sync.exe", r"C:\Tools\sync.exe", false));
+        // A trigger switched off is not the task switched off.
+        assert!(parse_task(&task_xml("<LogonTrigger><Enabled>false</Enabled></LogonTrigger>", "", "<Command>a.exe</Command>")).unwrap().enabled);
+    }
+
+    #[test]
+    fn tasks_that_run_at_other_times_or_run_no_program_are_left_out() {
+        assert!(
+            parse_task(&task_xml("<TimeTrigger><StartBoundary>2026-01-01T03:00:00</StartBoundary></TimeTrigger>", "", "<Command>a.exe</Command>")).is_none()
+        );
+        assert!(parse_task(&task_xml("<LogonTrigger />", "", "")).is_none());
+        assert!(parse_task("").is_none());
+    }
+
+    #[test]
+    fn task_files_are_read_as_utf16() {
+        let bytes: Vec<u8> = "\u{feff}<Command>caf\u{e9}.exe</Command>".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(between(&utf16(&bytes), "Command"), Some("caf\u{e9}.exe"));
+        // A file cut off in the middle of a letter is read up to there.
+        assert_eq!(utf16(&bytes[..bytes.len() - 1]), "\u{feff}<Command>caf\u{e9}.exe</Command");
+        assert_eq!(utf16(&[]), "");
+    }
+
+    #[test]
+    fn the_flag_windows_keeps_is_read_the_way_task_manager_writes_it() {
+        assert!(flag_enabled(None));
+        // 2 and 6 are on, 3 and 7 off.
+        assert!(flag_enabled(Some(2)) && flag_enabled(Some(6)) && flag_enabled(Some(0)));
+        assert!(!flag_enabled(Some(3)) && !flag_enabled(Some(7)) && !flag_enabled(Some(1)));
+        assert!(is_enabled(&None, "anything"));
+    }
+
+    #[test]
+    fn an_entry_that_is_not_ours_is_refused_before_anything_is_changed() {
+        // Each of these is turned down while reading the id: no registry key, no schtasks.
+        for id in ["", "no-separator", "nosuch|App", "USER|App", "|App", "task|NoLeadingBackslash", "task|", "task|/delete /tn \\x", "task|\\Evil\" /delete /f"]
+        {
+            assert_eq!(set_startup(id.into(), false), Err("unknown entry".into()), "{id:?}");
+            assert_eq!(set_startup(id.into(), true), Err("unknown entry".into()), "{id:?}");
+        }
+    }
+
+    #[test]
+    fn every_source_has_its_own_id_and_none_is_called_task() {
+        let mut ids: Vec<&str> = SOURCES.iter().map(|source| source.id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), SOURCES.len());
+        // "task|..." ids go to schtasks, and an id is split at its first bar.
+        assert!(ids.iter().all(|id| *id != "task" && !id.contains('|')));
     }
 }

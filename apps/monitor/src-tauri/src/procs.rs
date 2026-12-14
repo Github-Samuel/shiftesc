@@ -30,6 +30,8 @@ const WRITE_BYTES: usize = 240;
 pub struct Row {
     pub pid: u32,
     pub parent: u32,
+    /// When it started, as Windows counts time. Tells it apart from an earlier process with the same id.
+    pub created: u64,
     /// Share of the whole machine, 0-100.
     pub cpu: f32,
     /// Physical memory the process holds right now (its working set).
@@ -131,6 +133,7 @@ impl Tracker {
                 let rate = |now: u64, before: u64| (now.saturating_sub(before) as f64 / seconds) as u64;
                 rows.push(Row {
                     pid,
+                    created,
                     parent: unsafe { read::<usize>(entry, PARENT_PID) } as u32,
                     // Processor time is counted in 100-nanosecond steps.
                     cpu: (cpu_time.saturating_sub(known.cpu_time) as f64 / (seconds * 1e7) * 100.0 / cores as f64) as f32,
@@ -173,5 +176,53 @@ impl Tracker {
         for known in self.known.values_mut() {
             known.sent = false;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn known(name: &str, sent: bool) -> Known {
+        Known { created: 1, name: name.into(), exe: format!(r"C:\Apps\{name}"), cpu_time: 0, read: 0, write: 0, sent, seen: 0 }
+    }
+
+    #[test]
+    fn each_process_is_named_to_the_interface_once() {
+        let mut tracker = Tracker::default();
+        tracker.known.insert(10, known("new.exe", false));
+        tracker.known.insert(20, known("told.exe", true));
+        assert_eq!(tracker.unsent(), [(10, "new.exe".to_string(), r"C:\Apps\new.exe".to_string())]);
+        assert!(tracker.unsent().is_empty());
+        // An interface that reloaded has forgotten them all.
+        tracker.forget_sent();
+        let mut again = tracker.unsent();
+        again.sort();
+        assert_eq!(again.iter().map(|(pid, name, _)| (*pid, name.as_str())).collect::<Vec<_>>(), [(10, "new.exe"), (20, "told.exe")]);
+        assert_eq!((tracker.name(20), tracker.name(999)), ("told.exe", ""));
+    }
+
+    #[test]
+    fn this_process_is_in_the_list_under_its_own_name() {
+        // Reading the list changes nothing on the machine.
+        let mut tracker = Tracker::default();
+        let rows = tracker.refresh(1.0, 8.0);
+        let me = rows.iter().find(|row| row.pid == std::process::id()).expect("the test's own process is missing");
+        assert!(me.mem > 0 && me.threads >= 1);
+        // Seen for the first time there is nothing to compare with, so no rates yet.
+        assert_eq!((me.cpu, me.read, me.write), (0.0, 0, 0));
+        assert!(rows.iter().all(|row| row.pid != 0), "the idle process is not a process");
+        assert!(tracker.name(me.pid).to_lowercase().starts_with("taskman"), "{}", tracker.name(me.pid));
+        let told = tracker.unsent();
+        assert_eq!(told.len(), rows.len());
+        let mine = told.iter().find(|(pid, _, _)| *pid == me.pid).unwrap();
+        assert!(mine.2.to_lowercase().ends_with(".exe") && std::path::Path::new(&mine.2).is_file(), "{}", mine.2);
+
+        // A second reading names nobody twice and gives rates that make sense.
+        let rows = tracker.refresh(1.0, 8.0);
+        let me = rows.iter().find(|row| row.pid == std::process::id()).unwrap();
+        assert!((0.0..=100.0).contains(&me.cpu), "{}", me.cpu);
+        assert!(tracker.unsent().iter().all(|(pid, _, _)| *pid != me.pid));
+        assert_eq!(tracker.known.len(), rows.len());
     }
 }

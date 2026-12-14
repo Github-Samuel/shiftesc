@@ -9,6 +9,13 @@ use std::ptr::{null, null_mut};
 use winreg::enums::HKEY_LOCAL_MACHINE;
 use winreg::RegKey;
 
+/// Each process's share of the card: percent busy and bytes of its memory, by pid.
+pub type PerProcess = HashMap<u32, (f32, u64)>;
+/// The two shapes of NVML call used here: a reading from one of a device's sensors, and a
+/// single value of the device.
+type ReadSensor = unsafe extern "C" fn(HANDLE, u32, *mut u32) -> u32;
+type ReadValue = unsafe extern "C" fn(HANDLE, *mut u32) -> u32;
+
 const PDH_FMT_DOUBLE: u32 = 0x200;
 const PDH_FMT_LARGE: u32 = 0x400;
 const PDH_MORE_DATA: u32 = 0x8000_07D2;
@@ -104,7 +111,7 @@ impl Gpu {
     }
 
     /// The card as a whole, and each process's share as (percent busy, bytes of its memory).
-    pub fn read(&self) -> Option<(GpuSample, HashMap<u32, (f32, u64)>)> {
+    pub fn read(&self) -> Option<(GpuSample, PerProcess)> {
         if self.engines.is_null() || unsafe { PdhCollectQueryData(self.query) } != 0 {
             return None;
         }
@@ -145,15 +152,18 @@ impl Gpu {
 /// through it costs microseconds, where running `nvidia-smi` starts a whole process.
 struct Nvml {
     device: HANDLE,
-    temperature: unsafe extern "C" fn(HANDLE, u32, *mut u32) -> u32,
-    fan: unsafe extern "C" fn(HANDLE, *mut u32) -> u32,
-    power: unsafe extern "C" fn(HANDLE, *mut u32) -> u32,
+    temperature: ReadSensor,
+    fan: ReadValue,
+    power: ReadValue,
 }
 
 impl Nvml {
     fn open() -> Option<Self> {
         unsafe {
-            let library = LoadLibraryW(wide("nvml.dll").as_ptr());
+            // From System32 only, where the driver installs it. By bare name Windows would also
+            // look through PATH, which holds folders any program can write to.
+            const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x800;
+            let library = LoadLibraryExW(wide("nvml.dll").as_ptr(), null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
             if library.is_null() {
                 return None;
             }
@@ -169,9 +179,9 @@ impl Nvml {
             }
             Some(Self {
                 device,
-                temperature: std::mem::transmute(find(b"nvmlDeviceGetTemperature\0")?),
-                fan: std::mem::transmute(find(b"nvmlDeviceGetFanSpeed\0")?),
-                power: std::mem::transmute(find(b"nvmlDeviceGetPowerUsage\0")?),
+                temperature: std::mem::transmute::<*const std::ffi::c_void, ReadSensor>(find(b"nvmlDeviceGetTemperature\0")?),
+                fan: std::mem::transmute::<*const std::ffi::c_void, ReadValue>(find(b"nvmlDeviceGetFanSpeed\0")?),
+                power: std::mem::transmute::<*const std::ffi::c_void, ReadValue>(find(b"nvmlDeviceGetPowerUsage\0")?),
             })
         }
     }

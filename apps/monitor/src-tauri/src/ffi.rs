@@ -62,14 +62,8 @@ extern "system" {
 extern "system" {
     pub fn OpenProcessToken(process: HANDLE, access: u32, token: *mut HANDLE) -> BOOL;
     pub fn LookupPrivilegeValueW(system: *const u16, name: *const u16, luid: *mut LUID) -> BOOL;
-    pub fn AdjustTokenPrivileges(
-        token: HANDLE,
-        disable_all: BOOL,
-        new: *const TOKEN_PRIVILEGES,
-        len: u32,
-        previous: *mut c_void,
-        returned: *mut u32,
-    ) -> BOOL;
+    pub fn AdjustTokenPrivileges(token: HANDLE, disable_all: BOOL, new: *const TOKEN_PRIVILEGES, len: u32, previous: *mut c_void, returned: *mut u32) -> BOOL;
+    pub fn ConvertSidToStringSidW(sid: *mut c_void, text: *mut *mut u16) -> BOOL;
     pub fn GetTokenInformation(token: HANDLE, class: u32, info: *mut c_void, len: u32, returned: *mut u32) -> BOOL;
 
     pub fn OpenSCManagerW(machine: *const u16, database: *const u16, access: u32) -> HANDLE;
@@ -127,20 +121,17 @@ pub struct MIB_TCPROW_OWNER_PID {
 
 #[link(name = "pdh")]
 extern "system" {
-    pub fn PdhGetFormattedCounterArrayW(
-        counter: HANDLE,
-        format: u32,
-        size: *mut u32,
-        count: *mut u32,
-        items: *mut PDH_FMT_COUNTERVALUE_ITEM_W,
-    ) -> u32;
+    pub fn PdhGetFormattedCounterArrayW(counter: HANDLE, format: u32, size: *mut u32, count: *mut u32, items: *mut PDH_FMT_COUNTERVALUE_ITEM_W) -> u32;
 }
 
 #[link(name = "kernel32")]
 extern "system" {
     pub fn SetPriorityClass(process: HANDLE, class: u32) -> BOOL;
     pub fn QueryFullProcessImageNameW(process: HANDLE, flags: u32, name: *mut u16, size: *mut u32) -> BOOL;
-    pub fn LoadLibraryW(name: *const u16) -> HANDLE;
+    pub fn LoadLibraryExW(name: *const u16, file: HANDLE, flags: u32) -> HANDLE;
+    pub fn SetDefaultDllDirectories(flags: u32) -> BOOL;
+    pub fn GetSystemWindowsDirectoryW(buffer: *mut u16, size: u32) -> u32;
+    pub fn IsProcessCritical(process: HANDLE, critical: *mut BOOL) -> BOOL;
     pub fn GetProcAddress(module: HANDLE, name: *const u8) -> *const c_void;
     pub fn GetProcessHandleCount(process: HANDLE, count: *mut u32) -> BOOL;
     pub fn GetPriorityClass(process: HANDLE) -> u32;
@@ -182,14 +173,7 @@ extern "system" {
 extern "system" {
     pub fn SHQueryRecycleBinW(root: *const u16, info: *mut SHQUERYRBINFO) -> i32;
     pub fn SHEmptyRecycleBinW(window: HANDLE, root: *const u16, flags: u32) -> i32;
-    pub fn ShellExecuteW(
-        window: HANDLE,
-        verb: *const u16,
-        file: *const u16,
-        parameters: *const u16,
-        directory: *const u16,
-        show: i32,
-    ) -> isize;
+    pub fn ShellExecuteW(window: HANDLE, verb: *const u16, file: *const u16, parameters: *const u16, directory: *const u16, show: i32) -> isize;
 }
 
 #[repr(C)]

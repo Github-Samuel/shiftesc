@@ -80,11 +80,24 @@ fn start_type(manager: &Handle, name: *const u16) -> &'static str {
         return "";
     }
     // QUERY_SERVICE_CONFIGW starts with dwServiceType then dwStartType.
-    match (buffer[0] >> 32) as u32 {
+    start_name((buffer[0] >> 32) as u32)
+}
+
+fn start_name(kind: u32) -> &'static str {
+    match kind {
         0..=2 => "auto",
         3 => "manual",
         4 => "disabled",
         _ => "",
+    }
+}
+
+fn start_kind(start: &str) -> Option<u32> {
+    match start {
+        "auto" => Some(2),
+        "manual" => Some(3),
+        "disabled" => Some(4),
+        _ => None,
     }
 }
 
@@ -150,6 +163,10 @@ fn wait_for(service: &Handle, state: u32) -> bool {
 /// `action` is "start", "stop" or "restart".
 #[tauri::command(async)]
 pub fn control_service(name: String, action: String) -> Result<(), String> {
+    // Anything else used to be taken as "restart", which stops the service first.
+    if !matches!(action.as_str(), "start" | "stop" | "restart") {
+        return Err("unknown action".into());
+    }
     let manager = manager(SC_MANAGER_CONNECT)?;
     let service = open(&manager, &name, SERVICE_START | SERVICE_STOP | SERVICE_QUERY_STATUS)?;
     if action != "start" {
@@ -177,12 +194,7 @@ pub fn control_service(name: String, action: String) -> Result<(), String> {
 pub fn set_service_start(name: String, start: String) -> Result<(), String> {
     const SERVICE_CHANGE_CONFIG: u32 = 0x2;
     const NO_CHANGE: u32 = 0xFFFF_FFFF;
-    let kind = match start.as_str() {
-        "auto" => 2,
-        "manual" => 3,
-        "disabled" => 4,
-        _ => return Err("unknown start type".into()),
-    };
+    let kind = start_kind(&start).ok_or("unknown start type")?;
     let manager = manager(SC_MANAGER_CONNECT)?;
     let service = open(&manager, &name, SERVICE_CHANGE_CONFIG)?;
     let ok = unsafe { ChangeServiceConfigW(service.0, NO_CHANGE, kind, NO_CHANGE, null(), null(), null_mut(), null(), null(), null(), null()) };
@@ -190,5 +202,43 @@ pub fn set_service_start(name: String, start: String) -> Result<(), String> {
         Err(last_error())
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn service_states_are_named() {
+        assert_eq!([1, 2, 3, 4].map(state_name), ["stopped", "starting", "stopping", "running"]);
+        // Resuming from a pause is on its way to running.
+        assert_eq!(state_name(5), "starting");
+        assert_eq!([6, 7].map(state_name), ["paused", "paused"]);
+        assert_eq!((STATE_STOPPED, STATE_RUNNING), (1, 4));
+    }
+
+    #[test]
+    fn start_types_are_named_and_read_back_the_same() {
+        // Boot and system drivers start by themselves too.
+        assert_eq!([0, 1, 2, 3, 4].map(start_name), ["auto", "auto", "auto", "manual", "disabled"]);
+        assert_eq!(start_name(5), "");
+        for start in ["auto", "manual", "disabled"] {
+            assert_eq!(start_name(start_kind(start).unwrap()), start);
+        }
+        // Never 0 or 1: those are for drivers, and a service set to them would not start.
+        assert_eq!(["auto", "manual", "disabled"].map(start_kind), [Some(2), Some(3), Some(4)]);
+    }
+
+    #[test]
+    fn an_unknown_start_type_or_action_is_refused_before_any_service_is_opened() {
+        let name = || "helm-test-no-such-service".to_string();
+        for start in ["", "Auto", "boot", "delayed", "4"] {
+            assert_eq!(start_kind(start), None);
+            assert_eq!(set_service_start(name(), start.into()), Err("unknown start type".into()));
+        }
+        for action in ["", "Stop", "status", "delete", "pause"] {
+            assert_eq!(control_service(name(), action.into()), Err("unknown action".into()));
+        }
     }
 }
