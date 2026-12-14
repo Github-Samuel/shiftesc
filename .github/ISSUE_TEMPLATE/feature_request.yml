@@ -1,0 +1,25 @@
+name: Feature request
+description: Something ShiftEsc should do, or do differently.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task or problem, not the solution. An example helps.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should ShiftEsc do?
+      description: How you picture it working, and where in the app it would go.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What do you do now instead?
+      description: Another tool, a workaround, or nothing.
+    validations:
+      required: false

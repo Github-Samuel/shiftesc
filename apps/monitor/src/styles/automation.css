@@ -1,0 +1,263 @@
+/* ---- History, pickers and automation --------------------------------------------------- */
+
+.range {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -4px;
+}
+
+.history {
+  cursor: crosshair;
+}
+
+.history-line,
+.history-dot,
+.history-tip {
+  position: absolute;
+  pointer-events: none;
+}
+
+.history-line {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--text-faint);
+  opacity: 0.5;
+}
+
+.history-dot {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.history-tip {
+  top: 10px;
+  margin-left: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--line);
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.history-tip.left {
+  margin-left: -10px;
+  transform: translateX(-100%);
+}
+
+.history-tip b {
+  color: var(--text);
+}
+
+.history-tip span {
+  display: block;
+  color: var(--text-faint);
+}
+
+.picker {
+  position: relative;
+  flex: none;
+}
+
+.picker .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.picker-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+  width: 280px;
+  padding: 6px;
+  border-radius: var(--r-pop);
+  background: var(--raised);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--line);
+  animation: pop 0.09s ease-out;
+}
+
+.chips .picker-pop {
+  right: auto;
+  left: 0;
+}
+
+.picker-pop input {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--content);
+  box-shadow: inset 0 0 0 1px var(--line);
+  outline: 0;
+  user-select: text;
+}
+
+.picker-pop input:focus {
+  box-shadow: inset 0 0 0 2px var(--mark);
+}
+
+.picker-list {
+  max-height: 232px;
+  margin-top: 6px;
+  overflow-y: auto;
+}
+
+.picker-list button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 29px;
+  padding: 0 8px;
+  border-radius: 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.picker-list button:hover {
+  background: var(--hover);
+}
+
+.picker-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.opt-text .app-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.app-chip button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--text-faint);
+}
+
+.app-chip button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.opt.tall {
+  align-items: flex-start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.opt .sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sentence input {
+  width: 54px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--content);
+  box-shadow: inset 0 0 0 1px var(--line);
+  outline: 0;
+  text-align: center;
+  font-weight: 600;
+}
+
+.sentence input:focus {
+  box-shadow: inset 0 0 0 2px var(--mark);
+}
+
+.sentence input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.hero.game h2 {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.hero.game.live {
+  box-shadow: inset 0 0 0 1.5px var(--c);
+  background: color-mix(in srgb, var(--c) 8%, var(--surface));
+}
+
+.hero.game p {
+  max-width: 62ch;
+}
+
+button.tag.live,
+.tag.live {
+  color: var(--k-asset);
+  background: color-mix(in srgb, var(--k-asset) 16%, transparent);
+  box-shadow: none;
+}
+
+.hint.after {
+  margin: 8px 2px 0;
+}
+
+.largest {
+  margin: 0;
+  padding: 4px 14px 10px 44px;
+  list-style: none;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.largest li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
+}
+
+.largest li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+
+.largest .track {
+  width: 110px;
+}
+
+.largest b {
+  min-width: 70px;
+  text-align: right;
+  font-weight: 500;
+}

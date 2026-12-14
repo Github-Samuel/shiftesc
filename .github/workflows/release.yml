@@ -1,0 +1,88 @@
+name: Release
+
+# Pushing a tag like v0.1.0 builds the installer and the portable exe,
+# and puts them on a DRAFT release. Nothing is public until the draft is published by hand.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build and draft release
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Check the tag matches the app version
+        run: |
+          version=$(node -p "require('./apps/monitor/src-tauri/tauri.conf.json').version")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in apps/monitor/src-tauri/tauri.conf.json"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Runs the "tauri" script in apps/monitor/package.json.
+      # It builds the frontend first (beforeBuildCommand), then the exe, then the NSIS installer.
+      - name: Build the installer
+        run: pnpm --dir apps/monitor tauri build
+
+      # ---------------------------------------------------------------------
+      # CODE SIGNING PLACEHOLDER. There is no certificate yet, so nothing is signed.
+      # When there is one, sign target/release/shiftesc.exe and the installer here,
+      # before the files are collected and hashed. For the installer to contain a
+      # signed exe, signing has to be set up in tauri.conf.json (bundle.windows)
+      # so it happens during "tauri build".
+      #
+      # - name: Sign
+      #   run: <signing command>
+      # ---------------------------------------------------------------------
+
+      - name: Collect files
+        run: |
+          mkdir release
+          cp target/release/bundle/nsis/*.exe release/
+          cp target/release/shiftesc.exe "release/ShiftEsc_${VERSION}_x64-portable.exe"
+          cd release
+          sha256sum *.exe > SHA256SUMS.txt
+          ls -l
+          cat SHA256SUMS.txt
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/*.exe release/SHA256SUMS.txt \
+            --draft \
+            --verify-tag \
+            --title "ShiftEsc $VERSION" \
+            --generate-notes

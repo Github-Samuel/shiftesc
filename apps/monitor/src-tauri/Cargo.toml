@@ -1,0 +1,31 @@
+[package]
+name = "shiftesc"
+description = "A task manager for Windows"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "shiftesc"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-notification = "2"
+helm-common = { path = "../../../crates/common" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.33"
+winreg = "0.55"
+rusqlite = { version = "0.32", features = ["bundled"] }
+sha2 = "0.10"
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }

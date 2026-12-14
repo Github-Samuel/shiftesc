@@ -1,0 +1,16 @@
+{
+  "name": "helm",
+  "private": true,
+  "scripts": {
+    "build": "powershell -ExecutionPolicy Bypass -File build.ps1",
+    "files:dev": "powershell -ExecutionPolicy Bypass -File build.ps1 files -Dev",
+    "monitor:dev": "powershell -ExecutionPolicy Bypass -File build.ps1 monitor -Dev",
+    "monitor:check": "pnpm --filter shiftesc check",
+    "monitor:test": "pnpm --filter shiftesc test",
+    "format": "prettier --write \"apps/monitor/src/**/*.{ts,tsx}\" \"apps/monitor/*.ts\"",
+    "format:check": "prettier --check \"apps/monitor/src/**/*.{ts,tsx}\" \"apps/monitor/*.ts\""
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

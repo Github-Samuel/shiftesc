@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["apps/files/src-tauri", "apps/monitor/src-tauri", "crates/common"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+strip = true
+
+[profile.dev]
+opt-level = 1

@@ -1,0 +1,64 @@
+/* ---- Settings ------------------------------------------------------------------------ */
+
+.settings .opt .btn + .switch {
+  margin-left: 2px;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 6px 12px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+.keys dt {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.reset {
+  margin-top: 26px;
+}
+
+@media (max-width: 900px) {
+  .side {
+    width: 58px;
+  }
+
+  .rail button span,
+  .vitals,
+  .brand {
+    font-size: 0;
+  }
+
+  .vitals {
+    display: none;
+  }
+
+  .rail:last-child {
+    margin-top: auto;
+  }
+
+  .page-side {
+    width: 250px;
+  }
+
+  .perf-picks {
+    width: 170px;
+  }
+}
+
+@media (max-width: 820px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .drawer {
+    width: 300px;
+  }
+
+  .c-mem .track {
+    display: none;
+  }
+}
