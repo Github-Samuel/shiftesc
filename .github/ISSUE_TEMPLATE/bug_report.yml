@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in Taskman does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security problems here. Use the Security tab, then "Report a vulnerability".
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R, type `winver`, and copy the version and build.
+      placeholder: Windows 11 24H2, build 26100.2605
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Taskman version
+      description: The version of the release you downloaded, or the commit if you built it yourself.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: admin
+    attributes:
+      label: Was Taskman running as administrator?
+      options:
+        - 'No'
+        - 'Yes'
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What to do to see the problem, one step per line.
+      placeholder: |
+        1. Open the Cleaner tab
+        2. Click Junk files
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Include the exact text of any message. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Hardware that matters (for example the graphics card), other tools running, or how often it happens.
+    validations:
+      required: false

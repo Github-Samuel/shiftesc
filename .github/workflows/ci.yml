@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # package.json has no packageManager field, so the pnpm major is set here.
+      # Keep it in step with the pnpm that wrote pnpm-lock.yaml.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Tauri's generate_context! needs apps/monitor/dist to exist,
+      # so the frontend is built before any cargo step that compiles the app.
+      - name: Build the frontend
+        run: pnpm --dir apps/monitor build
+
+      - name: Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy -p taskman --all-targets -- -D warnings
+
+      - name: Rust tests
+        run: cargo test -p taskman
+
+      - name: Type check
+        run: pnpm --dir apps/monitor exec tsc --noEmit
+
+      - name: Frontend tests
+        run: pnpm --dir apps/monitor test
+
+      - name: Frontend formatting
+        run: pnpm format:check
