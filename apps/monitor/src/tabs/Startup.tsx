@@ -106,7 +106,10 @@ export function Startup() {
                 <span class="cell-dim">
                   <Show when={impactOf(app)} fallback={Array.isArray(impact()) ? 'Not measured' : ''}>
                     {(i) => (
-                      <em class={`impact ${level(i()).toLowerCase()}`} title={`${(i().cpu_ms / 1000).toFixed(1)} s of processor and ${(i().disk_bytes / MB).toFixed(1)} MB of disk at the last startup`}>
+                      <em
+                        class={`impact ${level(i()).toLowerCase()}`}
+                        title={`${(i().cpu_ms / 1000).toFixed(1)} s of processor and ${(i().disk_bytes / MB).toFixed(1)} MB of disk at the last startup`}
+                      >
                         {level(i())}
                       </em>
                     )}

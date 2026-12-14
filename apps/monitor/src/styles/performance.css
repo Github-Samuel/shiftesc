@@ -1,0 +1,215 @@
+/* ---- Performance ---------------------------------------------------------------- */
+
+.perf {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.perf-picks {
+  width: 216px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0 14px 14px;
+  overflow-y: auto;
+}
+
+.perf-picks .graph {
+  height: 40px;
+}
+
+.perf-detail {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 16px 22px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.perf-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.perf-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.perf-head h2,
+.list-head h2 {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.perf-head p,
+.list-head p {
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+
+.perf-head > b {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--c);
+  white-space: nowrap;
+}
+
+.graph.big {
+  height: 232px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--surface-edge);
+}
+
+.cores.tall {
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+
+/* A sheet of readings, ruled by the gaps between its cells. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--line-soft);
+  box-shadow: var(--surface-edge);
+  flex: none;
+}
+
+.stats.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.stat {
+  padding: 11px 14px 12px;
+  background: var(--surface);
+}
+
+.stat dt {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.stat dd {
+  margin-top: 1px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.membar {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.membar-track {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.membar-track .used,
+.legend .used::before {
+  background: var(--k-video);
+}
+
+.membar-track .cached,
+.legend .cached::before {
+  background: color-mix(in srgb, var(--k-video) 38%, var(--line));
+}
+
+.legend .free::before {
+  background: var(--line);
+}
+
+.legend {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.legend li::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 2px;
+}
+
+.legend b {
+  margin-left: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.top-apps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.top-apps h4 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-faint);
+  margin-bottom: 4px;
+}
+
+.top-app,
+.drive,
+.pick-app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+}
+
+.top-app .name,
+.drive .name,
+.pick-app .name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.top-app .track,
+.drive .meter {
+  width: 200px;
+  flex: none;
+}
+
+.top-app b,
+.drive b,
+.pick-app b {
+  min-width: 78px;
+  text-align: right;
+  font-weight: 500;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.drive b {
+  min-width: 190px;
+}

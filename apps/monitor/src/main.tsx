@@ -1,7 +1,7 @@
 import '@fontsource-variable/schibsted-grotesk'
 import '../../../shared/tokens.css'
 import '../../../shared/base.css'
-import './monitor.css'
+import './styles/index.css'
 import { render } from 'solid-js/web'
 import { App } from './App'
 import { Mini } from './Mini'

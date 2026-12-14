@@ -1,0 +1,187 @@
+/* ---- Cleaner: its parts ------------------------------------------------------------- */
+
+.cleaner-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.subnav {
+  display: flex;
+  gap: 22px;
+  flex: none;
+  padding: 6px 24px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.subnav button {
+  position: relative;
+  height: 38px;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.subnav button:hover {
+  color: var(--text);
+}
+
+.subnav button.on {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The same highlighter stroke that marks the selected tab in the sidebar. */
+.subnav button.on::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--mark);
+}
+
+.hero + .banner,
+.hero + .group {
+  margin-top: 12px;
+}
+
+.opt.nothing .size {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.opt.slim {
+  min-height: 40px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.opt-text .path {
+  font-size: 12.5px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.opt.off-note {
+  min-height: 0;
+}
+
+button.opt {
+  width: 100%;
+  text-align: left;
+}
+
+.field {
+  width: min(100%, 420px);
+  height: 30px;
+  margin-top: 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: var(--content);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  outline: 0;
+  user-select: text;
+}
+
+.field:focus {
+  box-shadow: inset 0 0 0 2px var(--mark);
+}
+
+.field::placeholder {
+  color: var(--text-faint);
+}
+
+.row-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin: 9px 6px 0;
+  font-size: 12.5px;
+}
+
+.link:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.largest li .mini {
+  visibility: hidden;
+}
+
+.largest li:hover .mini {
+  visibility: visible;
+}
+
+.section.with-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section .tag {
+  margin-left: 2px;
+}
+
+.empty.inline {
+  position: static;
+  padding: 44px 0;
+  text-align: center;
+}
+
+.filter.small {
+  width: 200px;
+  flex: 0 1 200px;
+  background: var(--surface);
+}
+
+.top-apps h4 span {
+  font-weight: 400;
+}
+
+.top-app.long b {
+  min-width: 168px;
+}
+
+.top-apps + .top-apps {
+  margin-top: 14px;
+}
+
+.impact {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.impact.high {
+  color: var(--danger);
+}
+
+.impact.medium {
+  color: var(--mark);
+}
+
+.impact.low {
+  color: var(--text-dim);
+}
+
+.programs .thead,
+.programs .trow {
+  grid-template-columns: minmax(220px, 1fr) 130px 96px 84px 92px;
+}
+
+.programs .trow {
+  min-height: 46px;
+}
+
+.programs .trow .mini {
+  visibility: hidden;
+}
+
+.programs .trow:hover .mini {
+  visibility: visible;
+}

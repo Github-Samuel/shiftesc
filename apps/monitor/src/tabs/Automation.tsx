@@ -4,7 +4,13 @@ import { setSettings, settings, type Limit, type Priority } from '../settings'
 import { appName, apps, game, sample, setGame, type GameState } from '../state'
 import { AppIcon, AppPicker, Choice, I, Switch, say } from '../ui'
 
-const PRIORITIES = [['high', 'High'], ['above', 'Above'], ['normal', 'Normal'], ['below', 'Below'], ['low', 'Low']] as const
+const PRIORITIES = [
+  ['high', 'High'],
+  ['above', 'Above'],
+  ['normal', 'Normal'],
+  ['below', 'Below'],
+  ['low', 'Low'],
+] as const
 
 /** The icon of a named app, when it is running right now. */
 const iconOf = (id: string) => apps().find((a) => a.id === id)?.exe ?? ''
@@ -48,7 +54,14 @@ export function Automation() {
     const limit = () => settings.alerts[p.id]
     const set = (key: keyof Limit, value: number | boolean) => setSettings('alerts', p.id, key as any, value as any)
     const number = (key: 'over' | 'secs', min: number, max: number) => (
-      <input type="number" min={min} max={max} value={limit()[key]} aria-label={key === 'over' ? 'Limit' : 'Seconds'} onChange={(e) => set(key, Math.max(min, Math.min(max, Number(e.currentTarget.value) || min)))} />
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={limit()[key]}
+        aria-label={key === 'over' ? 'Limit' : 'Seconds'}
+        onChange={(e) => set(key, Math.max(min, Math.min(max, Number(e.currentTarget.value) || min)))}
+      />
     )
     return (
       <div class="opt">
@@ -70,11 +83,8 @@ export function Automation() {
           <div class="hero-text">
             <h2>Game mode is {game().active ? 'on' : 'off'}</h2>
             <p>
-              <Show
-                when={game().active}
-                fallback="Freezes the apps you pick so a game gets the whole machine, then brings them back exactly where they were."
-              >
-                {game().suspended} processes are frozen{game().game ? ` because ${appName(game().game)} is running` : ''}. They resume when it ends, or if Monitor closes.
+              <Show when={game().active} fallback="Freezes the apps you pick so a game gets the whole machine, then brings them back exactly where they were.">
+                {game().suspended} processes are frozen{game().game ? ` because ${appName(game().game)} is running` : ''}. They resume when it ends, or if Taskman closes.
               </Show>
             </p>
           </div>
@@ -137,13 +147,16 @@ export function Automation() {
             <Alert id="gpuTemp" what="Graphics card" unit="°C" about="Its temperature as the driver reports it." />
           </Show>
         </div>
-        <p class="hint after">Alerts arrive as Windows notifications, also while Monitor is minimized or in the tray. Each stays quiet for five minutes after it fires.</p>
+        <p class="hint after">Alerts arrive as Windows notifications, also while Taskman is minimized or in the tray. Each stays quiet for five minutes after it fires.</p>
 
         <h3 class="section">Always keep in efficiency mode</h3>
         <div class="group">
           <div class="opt tall">
             <span class="opt-text">
-              <span>Windows runs these at low priority and stops them pushing the processor to full speed. They keep working, only slower, which suits launchers, updaters and chat apps you leave open. Unlike game mode nothing is frozen.</span>
+              <span>
+                Windows runs these at low priority and stops them pushing the processor to full speed. They keep working, only slower, which suits launchers, updaters and chat apps you leave open.
+                Unlike game mode nothing is frozen.
+              </span>
               <AppList
                 ids={settings.efficient}
                 label="Add app"

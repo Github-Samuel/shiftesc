@@ -207,7 +207,14 @@ export function Space() {
                 class="opt"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (typed().trim()) open(typed().trim().replace(/[\\/]+/g, '\\').replace(/[\\/]+$/, '').replace(/^([a-z]:)$/i, '$1\\'))
+                  if (typed().trim())
+                    open(
+                      typed()
+                        .trim()
+                        .replace(/[\\/]+/g, '\\')
+                        .replace(/[\\/]+$/, '')
+                        .replace(/^([a-z]:)$/i, '$1\\'),
+                    )
                 }}
               >
                 <span class="opt-text">
@@ -240,15 +247,35 @@ export function Space() {
               )}
             </For>
             <span class="grow" />
-            <Show when={busy()} fallback={
-              <span class="crumb-tools">
-                <Choice label="Smallest file to compare" value={minSize()} options={[[1, '1 MB+'], [10, '10 MB+'], [100, '100 MB+']] as const} set={setMinSize} />
-                <button class="btn small" onClick={findCopies}>
-                  Find copies
-                </button>
-              </span>
-            }>
-              <button class="btn small" onClick={() => { invoke('stop_search'); setBusy(null) }}>
+            <Show
+              when={busy()}
+              fallback={
+                <span class="crumb-tools">
+                  <Choice
+                    label="Smallest file to compare"
+                    value={minSize()}
+                    options={
+                      [
+                        [1, '1 MB+'],
+                        [10, '10 MB+'],
+                        [100, '100 MB+'],
+                      ] as const
+                    }
+                    set={setMinSize}
+                  />
+                  <button class="btn small" onClick={findCopies}>
+                    Find copies
+                  </button>
+                </span>
+              }
+            >
+              <button
+                class="btn small"
+                onClick={() => {
+                  invoke('stop_search')
+                  setBusy(null)
+                }}
+              >
                 Stop
               </button>
             </Show>
@@ -270,9 +297,7 @@ export function Space() {
             <section class="found">
               <header class="side-head">
                 <div>
-                  <h3>
-                    {copies()!.length ? `${copies()!.length} files are stored more than once` : 'No copies found'}
-                  </h3>
+                  <h3>{copies()!.length ? `${copies()!.length} files are stored more than once` : 'No copies found'}</h3>
                   <p>
                     {copies()!.length
                       ? `The extra copies take ${fmtBytes(wasted())}. Tick the ones to remove; one of each always stays.`
@@ -295,7 +320,10 @@ export function Space() {
                 {(set) => (
                   <div class="copies">
                     <h4>
-                      {fileName(set.paths[0])} <span>{set.paths.length} copies of {fmtBytes(set.bytes)}</span>
+                      {fileName(set.paths[0])}{' '}
+                      <span>
+                        {set.paths.length} copies of {fmtBytes(set.bytes)}
+                      </span>
                     </h4>
                     <For each={set.paths}>
                       {(p) => (

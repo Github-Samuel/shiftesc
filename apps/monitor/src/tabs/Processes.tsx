@@ -1,5 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
-import { For, Index, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount } from 'solid-js'
+import { For, Index, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
 import { setSettings, settings, type Column } from '../settings'
 import {
   appName,
@@ -14,65 +13,29 @@ import {
   rows,
   sample,
   selection,
-  series,
   setExpanded,
   setPaused,
   setSelection,
-  setSuspended,
   sort,
-  suspended,
   toggleSort,
   totals,
   type Row,
   type SortKey,
 } from '../state'
-import { AppIcon, Graph, I, confirm, copy, freeMemory, freeing, menu, openMenu, say, setConfirm, type MenuEntry } from '../ui'
-
-const ROW = 32
-
-const COLUMNS: { id: Column; label: string; width: string }[] = [
-  { id: 'pid', label: 'PID', width: '76px' },
-  { id: 'cpu', label: 'Processor', width: '100px' },
-  { id: 'mem', label: 'Memory', width: '172px' },
-  { id: 'gpu', label: 'Graphics', width: '96px' },
-  { id: 'disk', label: 'Disk', width: '100px' },
-  { id: 'threads', label: 'Threads', width: '84px' },
-]
-
-interface Details {
-  exe: string
-  cmd: string
-  cwd: string
-  started: number
-  parent: number
-  parent_name: string
-  threads: number
-  handles: number
-  priority: string
-  modules: string[]
-  connections: { local: string; remote: string; state: string }[]
-}
-
-/** What an action applies to: one row, or everything selected rolled into one. */
-interface Target {
-  name: string
-  pids: number[]
-  count: number
-  /** Several different rows rolled together, so `name` already says how many. */
-  rolled: boolean
-}
-
-const since = (seconds: number) => {
-  const d = new Date(seconds * 1000)
-  const today = d.toDateString() === new Date().toDateString()
-  return `${today ? 'Today' : d.toLocaleDateString([], { day: 'numeric', month: 'short' })} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-}
+import { AppIcon, I, confirm, menu, openMenu } from '../ui'
+import { Cards } from './processes/Cards'
+import { Drawer } from './processes/Drawer'
+import { askEnd, isSuspended, rowMenu, searchOnline, suspend, targetOf } from './processes/actions'
+import { COLUMNS, ROW, type Target } from './processes/model'
 
 export function Processes() {
-  const [showCores, setShowCores] = createSignal(false)
   const [showDetails, setShowDetails] = createSignal(false)
   const [top, setTop] = createSignal(0)
   const [height, setHeight] = createSignal(500)
+  // The uptime in the footer is worked out from the clock, so something has to tick for it to move.
+  const [now, setNow] = createSignal(Date.now())
+  const clock = setInterval(() => setNow(Date.now()), 30_000)
+  onCleanup(() => clearInterval(clock))
   let scroller!: HTMLDivElement
   /** Where a Shift-click range starts. */
   let anchor: string | null = null
@@ -87,120 +50,14 @@ export function Processes() {
   /** The one selected row, when exactly one is. */
   const current = createMemo(() => (picked().length === 1 ? picked()[0] : null))
   // With the details open there is only room for the columns that identify a process.
-  const shownColumns = createMemo(() =>
-    COLUMNS.filter((c) => settings.columns[c.id] && (c.id !== 'gpu' || sample()?.gpu) && (!showDetails() || ['pid', 'cpu', 'mem'].includes(c.id))),
-  )
+  const shownColumns = createMemo(() => COLUMNS.filter((c) => settings.columns[c.id] && (c.id !== 'gpu' || sample()?.gpu) && (!showDetails() || ['pid', 'cpu', 'mem'].includes(c.id))))
   const template = () => ['minmax(170px, 1fr)', ...shownColumns().map((c) => c.width)].join(' ')
   const has = (id: Column) => shownColumns().some((c) => c.id === id)
 
-  const target = (row?: Row): Target => {
-    const list = row && !selection().has(row.key) ? [row] : picked().length ? picked() : row ? [row] : []
-    if (list.length === 1) return { name: appName(list[0].name), pids: list[0].pids, count: list[0].count, rolled: false }
-    const pids = [...new Set(list.flatMap((r) => r.pids))]
-    return { name: `${pids.length} processes`, pids, count: pids.length, rolled: true }
-  }
-  const isSuspended = (pids: number[]) => pids.length > 0 && pids.every((pid) => suspended().has(pid))
-  const isExcluded = (row: Row) => settings.exclude.includes(row.name.toLowerCase())
-
-  async function end(t: Target, tree: boolean) {
-    try {
-      const n = await invoke<number>('end_processes', { pids: t.pids, tree })
-      say(n === 1 ? `Ended ${t.name}.` : `Ended ${n} processes.`)
-    } catch (e) {
-      say(`Couldn't end ${t.name}: ${String(e).trim() || 'access denied'}. Windows protects some processes.`, true)
-    }
-  }
-
-  function askEnd(t: Target, tree: boolean) {
-    if (!t.pids.length) return
-    if (t.count === 1 && !tree && !settings.confirmEnd) return end(t, false)
-    setConfirm({
-      title: tree ? `End ${t.name} and everything it started?` : t.count === 1 || t.rolled ? `End ${t.name}?` : `End all ${t.count} ${t.name} processes?`,
-      body: 'Anything unsaved in them is lost.',
-      action: tree ? 'End process tree' : t.count === 1 ? 'End task' : `End ${t.count} processes`,
-      danger: true,
-      run: () => end(t, tree),
-    })
-  }
-
-  async function suspend(t: Target, on: boolean) {
-    try {
-      await invoke('set_suspended', { pids: t.pids, suspended: on })
-      setSuspended((s) => {
-        for (const pid of t.pids) on ? s.add(pid) : s.delete(pid)
-        return s
-      })
-      say(on ? `${t.name} is suspended. It uses no processor until you resume it.` : `${t.name} is running again.`)
-    } catch (e) {
-      say(`Couldn't ${on ? 'suspend' : 'resume'} ${t.name}: ${e}.`, true)
-    }
-  }
-
-  async function efficiency(t: Target, on: boolean) {
-    try {
-      await invoke('set_efficiency', { pids: t.pids, on })
-      say(on ? `${t.name} is in efficiency mode: low priority, and it no longer pushes the processor to full speed.` : `${t.name} runs at full speed again.`)
-    } catch (e) {
-      say(`Couldn't change ${t.name}: ${e}.`, true)
-    }
-  }
-
-  function toggleExcluded(row: Row) {
-    const id = row.name.toLowerCase()
-    const off = isExcluded(row)
-    setSettings('exclude', (list) => (off ? list.filter((x) => x !== id) : [...list, id]))
-    say(off ? `The Cleaner trims ${appName(row.name)} again.` : `The Cleaner now leaves ${appName(row.name)} alone.`)
-  }
-
-  const searchOnline = (row: Row) => invoke('open_url', { url: `https://www.google.com/search?q=${encodeURIComponent(`${row.name} process what is it`)}` }).catch((e) => say(String(e), true))
-
-  function rowMenu(row: Row): MenuEntry[] {
-    const t = target(row)
-    const many = t.pids.length > row.pids.length
-    const priority = (level: string, label: string): MenuEntry => ({
-      label: `Priority: ${label}`,
-      run: () =>
-        Promise.all(t.pids.map((pid) => invoke('set_priority', { pid, level })))
-          .then(() => say(`${t.name} now runs at ${label.toLowerCase()} priority.`))
-          .catch((e) => say(`Couldn't change priority: ${e}`, true)),
-    })
-    return [
-      { label: t.count > 1 ? `End all ${t.count}` : 'End task', danger: true, run: () => askEnd(t, false) },
-      { label: 'End process tree', danger: true, run: () => askEnd(t, true) },
-      isSuspended(t.pids) ? { label: 'Resume', run: () => void suspend(t, false) } : { label: 'Suspend', run: () => void suspend(t, true) },
-      { label: 'Efficiency mode: on', run: () => void efficiency(t, true) },
-      { label: 'Efficiency mode: off', run: () => void efficiency(t, false) },
-      {},
-      { label: many ? 'Free their memory' : 'Free its memory', run: () => void freeMemory(t) },
-      ...(many
-        ? []
-        : [
-            { label: isExcluded(row) ? 'Let the Cleaner trim it' : 'Keep the Cleaner off it', run: () => toggleExcluded(row) },
-            {},
-            {
-              label: 'Details',
-              run: () => {
-                setSelection(new Set([row.key]))
-                setShowDetails(true)
-              },
-            },
-            ...(row.exe
-              ? [
-                  { label: 'Show file location', run: () => void invoke('reveal', { path: row.exe }) },
-                  { label: 'Copy path', run: () => void copy(row.exe, 'Path') },
-                  { label: 'Properties', run: () => void invoke('show_properties', { path: row.exe }) },
-                ]
-              : []),
-            ...(row.count === 1 ? [{ label: 'Copy PID', run: () => void copy(String(row.pid), 'PID') }] : []),
-            { label: 'Search online', run: () => void searchOnline(row) },
-          ]),
-      {},
-      priority('high', 'High'),
-      priority('above', 'Above normal'),
-      priority('normal', 'Normal'),
-      priority('below', 'Below normal'),
-      priority('low', 'Low'),
-    ]
+  const target = (row?: Row): Target => targetOf(picked(), row)
+  const openDetails = (row: Row) => {
+    setSelection(new Set([row.key]))
+    setShowDetails(true)
   }
 
   const toggleFold = (key: string) =>
@@ -260,7 +117,7 @@ export function Processes() {
     else if (e.key === 'ArrowUp') move(at < 0 ? 0 : at - 1)
     else if (e.key === 'Home') move(0)
     else if (e.key === 'End') move(list.length - 1)
-    else if (e.key === 'Escape') (showDetails() ? setShowDetails(false) : setSelection(new Set<string>()))
+    else if (e.key === 'Escape') showDetails() ? setShowDetails(false) : setSelection(new Set<string>())
     else if (e.key === ' ') (e.preventDefault(), setPaused(!paused()))
     else if (e.key === 'Delete') askEnd(target(), false)
     else if (row && e.key === 'Enter' && !row.folds) setShowDetails(true)
@@ -317,87 +174,19 @@ export function Processes() {
 
   return (
     <>
-      <section class="cards" style={{ '--n': s()?.gpu ? 5 : 4 }}>
-        <button class="card" classList={{ on: showCores() }} style={{ '--c': 'var(--k-folder)' }} title="Show each core" onClick={() => setShowCores(!showCores())}>
-          <span class="card-top">
-            <span class="card-name">Processor</span>
-            <b>{fmtPct(s()?.cpu ?? 0)}</b>
-          </span>
-          <Graph a={series().cpu} max={100} color="--k-folder" />
-          <span class="card-sub">{machine()?.cpu || 'Reading'}</span>
-        </button>
-        <div class="card" style={{ '--c': 'var(--k-video)' }}>
-          <span class="card-top">
-            <span class="card-name">Memory</span>
-            <b>{fmtPct(memPct())}</b>
-          </span>
-          <Graph a={series().mem} max={100} color="--k-video" />
-          <span class="card-foot">
-            <span class="card-sub">{s() ? `${fmtBytes(s()!.mem_used)} of ${fmtBytes(s()!.mem_total)}` : 'Reading'}</span>
-            <button class="card-act" disabled={freeing()} title="Free what is ticked in the Cleaner (Ctrl+M)" onClick={() => freeMemory()}>
-              {freeing() ? 'Freeing' : 'Free up'}
-            </button>
-          </span>
-        </div>
-        <Show when={s()?.gpu}>
-          {(g) => (
-            <div class="card" style={{ '--c': 'var(--k-image)' }}>
-              <span class="card-top">
-                <span class="card-name">Graphics</span>
-                <b>{fmtPct(g().usage)}</b>
-              </span>
-              <Graph a={series().gpu} max={100} color="--k-image" />
-              <span class="card-sub">
-                {fmtBytes(g().mem_used)}
-                <Show when={g().mem_total}> of {fmtBytes(g().mem_total)}</Show>
-                <Show when={g().sensors}>, {g().sensors!.temp.toFixed(0)} °C</Show>
-              </span>
-            </div>
-          )}
-        </Show>
-        <div class="card" style={{ '--c': 'var(--k-audio)' }}>
-          <span class="card-top">
-            <span class="card-name">Disk</span>
-            <b>{fmtRate(diskNow())}</b>
-          </span>
-          <Graph a={series().read} b={series().write} color="--k-audio" />
-          <span class="card-sub">
-            Read {fmtRate(s()?.disk_read ?? 0)}, write {fmtRate(s()?.disk_write ?? 0)}
-          </span>
-        </div>
-        <div class="card" style={{ '--c': 'var(--mark)' }}>
-          <span class="card-top">
-            <span class="card-name">Network</span>
-            <b>{fmtRate((s()?.net_down ?? 0) + (s()?.net_up ?? 0))}</b>
-          </span>
-          <Graph a={series().down} b={series().up} color="--mark" />
-          <span class="card-sub">
-            Down {fmtRate(s()?.net_down ?? 0)}, up {fmtRate(s()?.net_up ?? 0)}
-          </span>
-        </div>
-      </section>
-
-      <Show when={showCores()}>
-        <section class="cores">
-          <Index each={series().cores}>
-            {(core, i) => (
-              <div class="core">
-                <Graph a={core()} max={100} color="--k-folder" />
-                <span>
-                  Core {i} <b>{fmtPct(core()[core().length - 1] ?? 0)}</b>
-                </span>
-              </div>
-            )}
-          </Index>
-        </section>
-      </Show>
+      <Cards />
 
       <div class="ptable" style={{ '--cols': template() }}>
         <div class="ptable-main">
           <div class="cols">
             <div class="col c-name">
               <span class="view-tools">
-                <button class="tool" classList={{ on: settings.view === 'tree' }} title={settings.view === 'tree' ? 'Group processes by name' : 'Nest processes under what started them'} onClick={() => setView(settings.view === 'tree' ? 'groups' : 'tree')}>
+                <button
+                  class="tool"
+                  classList={{ on: settings.view === 'tree' }}
+                  title={settings.view === 'tree' ? 'Group processes by name' : 'Nest processes under what started them'}
+                  onClick={() => setView(settings.view === 'tree' ? 'groups' : 'tree')}
+                >
                   <I name="tree" size={15} />
                 </button>
                 <button class="tool" title="Choose columns" onClick={columnsMenu}>
@@ -427,11 +216,22 @@ export function Processes() {
                       classList={{ selected: selection().has(row().key), child: row().child, asleep: isSuspended(row().pids) }}
                       onPointerDown={(e) => select(e, row())}
                       onDblClick={() => (row().folds ? toggleFold(row().key) : setShowDetails(true))}
-                      onContextMenu={(e) => openMenu(e, rowMenu(row()))}
+                      onContextMenu={(e) =>
+                        openMenu(
+                          e,
+                          rowMenu(row(), target(row()), () => openDetails(row())),
+                        )
+                      }
                     >
                       <span class="c-name" style={{ 'padding-left': `${6 + row().depth * 18}px` }}>
                         <Show when={row().folds} fallback={<i class="twist" />}>
-                          <button class="twist" classList={{ open: isOpen(row()) }} title={row().group ? 'Show each process' : 'Show what it started'} onPointerDown={(e) => e.stopPropagation()} onClick={() => toggleFold(row().key)}>
+                          <button
+                            class="twist"
+                            classList={{ open: isOpen(row()) }}
+                            title={row().group ? 'Show each process' : 'Show what it started'}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => toggleFold(row().key)}
+                          >
                             <I name="chevron" size={12} />
                           </button>
                         </Show>
@@ -499,7 +299,16 @@ export function Processes() {
               </aside>
             }
           >
-            {(row) => <Drawer row={row()} close={() => setShowDetails(false)} end={() => askEnd(target(row()), false)} suspend={() => void suspend(target(row()), !isSuspended(row().pids))} suspended={isSuspended(row().pids)} search={() => void searchOnline(row())} />}
+            {(row) => (
+              <Drawer
+                row={row()}
+                close={() => setShowDetails(false)}
+                end={() => askEnd(target(row()), false)}
+                suspend={() => void suspend(target(row()), !isSuspended(row().pids))}
+                suspended={isSuspended(row().pids)}
+                search={() => void searchOnline(row())}
+              />
+            )}
           </Show>
         </Show>
       </div>
@@ -511,7 +320,7 @@ export function Processes() {
             <span class="count">
               {totals().processes} processes
               <Show when={machine()}>
-                , {machine()!.cores} cores and {machine()!.threads} threads, up {fmtUptime(machine()!.boot)}
+                , {machine()!.cores} cores and {machine()!.threads} threads, up {fmtUptime(machine()!.boot, now())}
               </Show>
               <Show when={paused()}>, paused</Show>
             </span>
@@ -535,149 +344,5 @@ export function Processes() {
         </Show>
       </footer>
     </>
-  )
-}
-
-/** Everything about one process (or the first of a group), kept live while it is open. */
-function Drawer(props: { row: Row; close: () => void; end: () => void; suspend: () => void; suspended: boolean; search: () => void }) {
-  const [history, setHistory] = createSignal({ cpu: [] as number[], mem: [] as number[], gpu: [] as number[] })
-  const [showLibraries, setShowLibraries] = createSignal(false)
-  const [info, { refetch }] = createResource(
-    () => props.row.pid,
-    (pid) => invoke<Details | null>('details', { pid, deep: true }).catch(() => null),
-  )
-  const timer = setInterval(refetch, 3000)
-  onCleanup(() => clearInterval(timer))
-
-  // A different process starts with empty graphs.
-  createEffect(on(() => props.row.key, () => setHistory({ cpu: [], mem: [], gpu: [] })))
-  createEffect(
-    on(sample, () => {
-      const r = props.row
-      const add = (a: number[], v: number) => [...a.slice(-89), v]
-      setHistory((h) => ({ cpu: add(h.cpu, r.cpu), mem: add(h.mem, r.mem), gpu: add(h.gpu, r.gpu) }))
-    }),
-  )
-  const d = () => info.latest
-
-  return (
-    <aside class="drawer">
-      <header>
-        <AppIcon path={props.row.exe} size={28} />
-        <div>
-          <h3>{appName(props.row.name)}</h3>
-          <p>{props.row.count > 1 ? `${props.row.count} processes, details of PID ${props.row.pid}` : `PID ${props.row.pid}`}</p>
-        </div>
-        <button class="tool" title="Close (Esc)" onClick={props.close}>
-          <I name="close" size={15} />
-        </button>
-      </header>
-      <div class="drawer-body">
-        <div class="drawer-graphs">
-          <div style={{ '--c': 'var(--k-folder)' }}>
-            <span>
-              Processor <b>{fmtPct(props.row.cpu)}</b>
-            </span>
-            <Graph a={history().cpu} max={Math.max(10, ...history().cpu) * 1.2} color="--k-folder" />
-          </div>
-          <div style={{ '--c': 'var(--k-video)' }}>
-            <span>
-              Memory <b>{fmtBytes(props.row.mem)}</b>
-            </span>
-            <Graph a={history().mem} color="--k-video" />
-          </div>
-          <Show when={history().gpu.some((v) => v > 0.05)}>
-            <div style={{ '--c': 'var(--k-image)' }}>
-              <span>
-                Graphics <b>{fmtPct(props.row.gpu)}</b>
-              </span>
-              <Graph a={history().gpu} max={100} color="--k-image" />
-            </div>
-          </Show>
-        </div>
-
-        <div class="drawer-acts">
-          <button class="btn danger small" onClick={props.end}>
-            {props.row.count > 1 ? `End all ${props.row.count}` : 'End task'}
-          </button>
-          <button class="btn small" onClick={props.suspend}>
-            {props.suspended ? 'Resume' : 'Suspend'}
-          </button>
-          <button class="btn small" disabled={freeing()} onClick={() => freeMemory(props.row)}>
-            Free memory
-          </button>
-          <button class="btn small" onClick={props.search}>
-            Search online
-          </button>
-        </div>
-
-        <Show when={d()} fallback={<p class="hint">{info.loading ? 'Reading' : 'Windows hides this process’s details.'}</p>}>
-          <dl class="facts">
-            <dt>Started</dt>
-            <dd>{d()!.started ? since(d()!.started) : 'Unknown'}</dd>
-            <dt>Started by</dt>
-            <dd>{d()!.parent_name ? `${appName(d()!.parent_name)} (${d()!.parent})` : d()!.parent ? `PID ${d()!.parent}, no longer running` : 'Windows'}</dd>
-            <dt>Priority</dt>
-            <dd>{d()!.priority || 'Hidden'}</dd>
-            <dt>Threads</dt>
-            <dd>{props.row.threads}</dd>
-            <dt>Handles</dt>
-            <dd>{d()!.handles || 'Hidden'}</dd>
-            <Show when={props.row.gpuMem}>
-              <dt>Graphics memory</dt>
-              <dd>{fmtBytes(props.row.gpuMem)}</dd>
-            </Show>
-            <Show when={d()!.exe}>
-              <dt>File</dt>
-              <dd class="path">
-                <button class="link" title="Show file location" onClick={() => void invoke('reveal', { path: d()!.exe })}>
-                  {d()!.exe}
-                </button>
-              </dd>
-            </Show>
-            <Show when={d()!.cwd}>
-              <dt>Working folder</dt>
-              <dd class="path">{d()!.cwd}</dd>
-            </Show>
-            <Show when={d()!.cmd}>
-              <dt>Command line</dt>
-              <dd class="path">
-                <button class="link" title="Copy" onClick={() => void copy(d()!.cmd, 'Command line')}>
-                  {d()!.cmd}
-                </button>
-              </dd>
-            </Show>
-          </dl>
-
-          <h4>
-            Connections <em>{d()!.connections.length}</em>
-          </h4>
-          <Show when={d()!.connections.length} fallback={<p class="hint">No open TCP connections.</p>}>
-            <ul class="conns">
-              <For each={d()!.connections.slice(0, 40)}>
-                {(c) => (
-                  <li>
-                    <span>{c.remote || `Port ${c.local.split(':').pop()}`}</span>
-                    <em>{c.state}</em>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </Show>
-
-          <h4>
-            <button class="link" onClick={() => setShowLibraries(!showLibraries())}>
-              {showLibraries() ? 'Hide' : 'Show'} loaded libraries
-            </button>
-            <em>{d()!.modules.length || 'Hidden'}</em>
-          </h4>
-          <Show when={showLibraries()}>
-            <ul class="conns libs">
-              <For each={d()!.modules}>{(m) => <li title={m}>{m.split('\\').pop()}</li>}</For>
-            </ul>
-          </Show>
-        </Show>
-      </div>
-    </aside>
   )
 }

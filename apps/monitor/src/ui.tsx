@@ -35,7 +35,18 @@ const glyphs: Record<string, string> = {
 }
 
 export const I = (p: { name: string; size?: number; class?: string }) => (
-  <svg class={`icon ${p.class ?? ''}`} width={p.size ?? 16} height={p.size ?? 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <svg
+    class={`icon ${p.class ?? ''}`}
+    width={p.size ?? 16}
+    height={p.size ?? 16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
     <path d={glyphs[p.name]} />
   </svg>
 )
@@ -215,7 +226,7 @@ export function HistoryGraph(props: { points: HistoryPoint[]; seconds: number; v
       ctx.stroke()
     }
     if (pts.length < 2) return
-    // A long gap means Monitor wasn't running, so the line breaks there instead of bridging it.
+    // A long gap means Taskman wasn't running, so the line breaks there instead of bridging it.
     const gap = Math.max(60, (props.seconds / 480) * 4)
     const runs: HistoryPoint[][] = [[]]
     pts.forEach((p, i) => {
@@ -255,7 +266,7 @@ export function HistoryGraph(props: { points: HistoryPoint[]; seconds: number; v
       <canvas ref={canvas} />
       <span class="graph-top">{props.format(scale().max)}</span>
       <span class="graph-span">
-        <Show when={props.points.length} fallback="Nothing saved for this stretch yet. Readings are kept while Monitor runs.">
+        <Show when={props.points.length} fallback="Nothing saved for this stretch yet. Readings are kept while Taskman runs.">
           {clock(props.points[0].t)} to {clock(props.points[props.points.length - 1].t)}
         </Show>
       </span>
@@ -314,7 +325,14 @@ export function AppPicker(props: { label: string; taken: string[]; add: (id: str
       </button>
       <Show when={open()}>
         <div class="picker-pop">
-          <input ref={(el) => queueMicrotask(() => el.focus())} value={query()} placeholder="Running app, or type a name" spellcheck={false} onInput={(e) => setQuery(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)} />
+          <input
+            ref={(el) => queueMicrotask(() => el.focus())}
+            value={query()}
+            placeholder="Running app, or type a name"
+            spellcheck={false}
+            onInput={(e) => setQuery(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+          />
           <div class="picker-list">
             <For each={found()}>
               {(app) => (

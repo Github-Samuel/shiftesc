@@ -32,7 +32,7 @@ export function Programs() {
   const ask = (p: Program) =>
     setConfirm({
       title: `Uninstall ${p.name}?`,
-      body: 'Its own uninstaller opens and asks whatever it needs to. Monitor only starts it.',
+      body: 'Its own uninstaller opens and asks whatever it needs to. Taskman only starts it.',
       action: 'Uninstall',
       danger: true,
       run: () =>
@@ -57,7 +57,18 @@ export function Programs() {
           <I name="search" size={14} />
           <input placeholder="Find a program" value={find()} onInput={(e) => setFind(e.currentTarget.value)} spellcheck={false} />
         </label>
-        <Choice label="Order" value={order()} options={[['size', 'Largest'], ['newest', 'Newest'], ['name', 'A to Z']] as const} set={setOrder} />
+        <Choice
+          label="Order"
+          value={order()}
+          options={
+            [
+              ['size', 'Largest'],
+              ['newest', 'Newest'],
+              ['name', 'A to Z'],
+            ] as const
+          }
+          set={setOrder}
+        />
         <button class="tool" title="Read the list again" onClick={() => refetch()}>
           <I name="refresh" />
         </button>

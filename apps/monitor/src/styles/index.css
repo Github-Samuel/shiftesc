@@ -1,0 +1,13 @@
+/* Taskman's styles, one file per area. The order is the cascade: keep it. */
+@import './shell.css';
+@import './graphs.css';
+@import './processes.css';
+@import './shared.css';
+@import './performance.css';
+@import './cleaner.css';
+@import './startup-services.css';
+@import './automation.css';
+@import './mini.css';
+@import './settings.css';
+@import './cleaner-pages.css';
+@import './cleaner-space.css';

@@ -6,7 +6,12 @@ import { AppIcon, Choice, Graph, HistoryGraph, MemoryBar, freeMemory, freeing, t
 type View = 'cpu' | 'mem' | 'gpu' | 'disk' | 'net'
 
 /** How far back the big graph looks, in seconds. Zero is the live graph. */
-const RANGES = [[0, 'Live'], [3600, '1 hour'], [6 * 3600, '6 hours'], [24 * 3600, '24 hours']] as const
+const RANGES = [
+  [0, 'Live'],
+  [3600, '1 hour'],
+  [6 * 3600, '6 hours'],
+  [24 * 3600, '24 hours'],
+] as const
 
 const Stat = (p: { label: string; value: string }) => (
   <div class="stat">
@@ -70,7 +75,7 @@ function Heaviest(p: { by: 'cpu' | 'mem' | 'disk'; what: string; color: string; 
       <h4>
         Most often the heaviest on {p.what} <span>over the last {span(hogs.latest?.covered ?? 0)} recorded</span>
       </h4>
-      <Show when={list().length} fallback={<p class="hint">This fills in as Monitor runs, also from the tray.</p>}>
+      <Show when={list().length} fallback={<p class="hint">This fills in as Taskman runs, also from the tray.</p>}>
         <For each={list()}>
           {(hog) => (
             <div class="top-app long">

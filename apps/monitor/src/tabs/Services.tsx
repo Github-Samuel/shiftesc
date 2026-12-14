@@ -37,9 +37,7 @@ export function Services() {
 
   const shown = createMemo(() => {
     const f = filter().trim().toLowerCase()
-    return list.filter(
-      (s) => (show() === 'all' || (show() === 'running') === (s.state !== 'stopped')) && (!f || s.display.toLowerCase().includes(f) || s.name.toLowerCase().includes(f)),
-    )
+    return list.filter((s) => (show() === 'all' || (show() === 'running') === (s.state !== 'stopped')) && (!f || s.display.toLowerCase().includes(f) || s.name.toLowerCase().includes(f)))
   })
   const running = () => list.filter((s) => s.state === 'running').length
 
@@ -78,12 +76,23 @@ export function Services() {
             Windows and apps rely on these, so stop one only if you know what it does. Right-click one to change how it starts.
           </p>
         </div>
-        <Choice label="Which services to list" value={show()} options={[['all', 'All'], ['running', 'Running'], ['stopped', 'Stopped']] as const} set={setShow} />
+        <Choice
+          label="Which services to list"
+          value={show()}
+          options={
+            [
+              ['all', 'All'],
+              ['running', 'Running'],
+              ['stopped', 'Stopped'],
+            ] as const
+          }
+          set={setShow}
+        />
         <button class="tool" title="Read the list again" onClick={() => refetch()}>
           <I name="refresh" />
         </button>
       </header>
-      <AdminBanner>Starting and stopping most services needs Monitor to run as administrator.</AdminBanner>
+      <AdminBanner>Starting and stopping most services needs Taskman to run as administrator.</AdminBanner>
       <div class="table services">
         <div class="thead">
           <span>Service</span>
@@ -97,7 +106,10 @@ export function Services() {
             {(service) => {
               const active = () => (busy()?.name === service.name ? busy()!.action : null)
               return (
-                <div class="trow" classList={{ dim: service.state === 'stopped' }} onContextMenu={(e) =>
+                <div
+                  class="trow"
+                  classList={{ dim: service.state === 'stopped' }}
+                  onContextMenu={(e) =>
                     openMenu(e, [
                       { label: 'Copy service name', run: () => void copy(service.name, 'Service name') },
                       {},
@@ -105,7 +117,8 @@ export function Services() {
                         .filter((start) => start !== service.start)
                         .map((start) => ({ label: `Start: ${startNames[start].toLowerCase()}`, danger: start === 'disabled', run: () => void setStart(service, start) })),
                     ])
-                  }>
+                  }
+                >
                   <span class="cell-name two">
                     <b>{service.display}</b>
                     <i>{service.name}</i>

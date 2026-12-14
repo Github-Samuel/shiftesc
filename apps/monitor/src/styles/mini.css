@@ -1,0 +1,41 @@
+/* ---- Mini monitor: this page in its own small window ---------------------------------- */
+
+.mini {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 6px 0 14px;
+  background: var(--chrome);
+}
+
+.mini-reading {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 6px;
+  align-items: baseline;
+  padding-right: 10px;
+  font-size: 11px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.mini-reading b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+}
+
+.mini-reading .track {
+  grid-column: 1 / -1;
+  width: auto;
+  height: 3px;
+  background: var(--line);
+}
+
+.mini .tool {
+  width: 24px;
+  height: 24px;
+}

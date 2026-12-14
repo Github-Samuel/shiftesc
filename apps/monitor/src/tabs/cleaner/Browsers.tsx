@@ -95,7 +95,8 @@ export function Browsers() {
           <div class="hero-text">
             <h2>
               <Show when={found.latest} fallback="Looking">
-                {picked().length ? fmtBytes(cacheBytes()) : 'Nothing ticked'} <span>{picked().length ? `of cache in ${picked().length === 1 ? picked()[0].name : `${picked().length} browsers`}` : ''}</span>
+                {picked().length ? fmtBytes(cacheBytes()) : 'Nothing ticked'}{' '}
+                <span>{picked().length ? `of cache in ${picked().length === 1 ? picked()[0].name : `${picked().length} browsers`}` : ''}</span>
               </Show>
             </h2>
             <p>Tick what to remove in each browser. Bookmarks and saved passwords are never touched.</p>
@@ -109,7 +110,11 @@ export function Browsers() {
           <div class="banner">
             <I name="warn" size={16} />
             <span>
-              Close {blocked().map((b) => b.name).join(' and ')} first. A running browser keeps its cookies and history locked, so only its cache would be cleaned.
+              Close{' '}
+              {blocked()
+                .map((b) => b.name)
+                .join(' and ')}{' '}
+              first. A running browser keeps its cookies and history locked, so only its cache would be cleaned.
             </span>
           </div>
         </Show>
@@ -117,7 +122,7 @@ export function Browsers() {
         <Show when={found.latest && !found.latest.length}>
           <div class="empty inline">
             <h3>No browser found</h3>
-            <p>Monitor knows Chrome, Edge, Brave, Vivaldi, Opera, Opera GX and Firefox.</p>
+            <p>Taskman knows Chrome, Edge, Brave, Vivaldi, Opera, Opera GX and Firefox.</p>
           </div>
         </Show>
 
@@ -153,7 +158,9 @@ export function Browsers() {
                   fallback={
                     <div class="opt off-note">
                       <span class="opt-text">
-                        <span>History and the download list of {b.name} are stored together with its bookmarks, so Monitor leaves them alone. Clear them from {b.name}’s own settings.</span>
+                        <span>
+                          History and the download list of {b.name} are stored together with its bookmarks, so Taskman leaves them alone. Clear them from {b.name}’s own settings.
+                        </span>
                       </span>
                     </div>
                   }

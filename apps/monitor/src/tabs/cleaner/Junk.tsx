@@ -68,9 +68,7 @@ export function Junk() {
       const bytes = done.reduce((n, k) => n + k.bytes, 0)
       const short = asked - bytes > 50 * 1024 * 1024
       say(
-        bytes
-          ? `Deleted ${fmtBytes(bytes)}.${short ? ' The rest is in use or needs administrator rights.' : ''}`
-          : 'Nothing could be deleted. The files are in use or need administrator rights.',
+        bytes ? `Deleted ${fmtBytes(bytes)}.${short ? ' The rest is in use or needs administrator rights.' : ''}` : 'Nothing could be deleted. The files are in use or need administrator rights.',
         !bytes,
       )
     } catch (e) {
@@ -118,7 +116,7 @@ export function Junk() {
         </section>
 
         <Show when={needsAdmin()}>
-          <AdminBanner>The ticked kinds marked Administrator are skipped until Monitor runs as administrator.</AdminBanner>
+          <AdminBanner>The ticked kinds marked Administrator are skipped until Taskman runs as administrator.</AdminBanner>
         </Show>
 
         <For each={GROUPS}>
@@ -222,12 +220,18 @@ export function Junk() {
           <div class="opt">
             <span class="opt-text">
               <b>Delete the ticked kinds without asking</b>
-              <span>Runs while Monitor is open or in the tray, and tells you what it freed.</span>
+              <span>Runs while Taskman is open or in the tray, and tells you what it freed.</span>
             </span>
             <Choice
               label="When to clean by itself"
               value={settings.junkSchedule.mode}
-              options={[['off', 'Never'], ['weekly', 'Every week'], ['low', 'When space runs low']] as const}
+              options={
+                [
+                  ['off', 'Never'],
+                  ['weekly', 'Every week'],
+                  ['low', 'When space runs low'],
+                ] as const
+              }
               set={(mode) => setSettings('junkSchedule', 'mode', mode)}
             />
           </div>

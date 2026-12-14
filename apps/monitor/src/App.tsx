@@ -121,7 +121,7 @@ export function App() {
             <rect x="10.9" y="2.5" width="3.4" height="15" rx="1.2" fill="var(--mark)" />
             <rect x="15.6" y="8.5" width="3.4" height="9" rx="1.2" fill="var(--k-folder)" />
           </svg>
-          Monitor
+          Taskman
         </div>
         <nav class="rail" aria-label="Sections">
           <For each={TABS}>
@@ -190,7 +190,18 @@ export function App() {
             <I name="mini" />
           </button>
           <Show when={live()}>
-            <Choice label="Update speed" value={settings.rate} options={[[500, 'Fast'], [1000, 'Normal'], [3000, 'Slow']] as const} set={(v) => setSettings('rate', v)} />
+            <Choice
+              label="Update speed"
+              value={settings.rate}
+              options={
+                [
+                  [500, 'Fast'],
+                  [1000, 'Normal'],
+                  [3000, 'Slow'],
+                ] as const
+              }
+              set={(v) => setSettings('rate', v)}
+            />
             <button class="tool" classList={{ on: paused() }} title={paused() ? 'Resume (Space)' : 'Pause (Space)'} onClick={() => setPaused(!paused())}>
               <I name={paused() ? 'play' : 'pause'} />
             </button>

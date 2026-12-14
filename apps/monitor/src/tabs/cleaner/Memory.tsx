@@ -72,7 +72,7 @@ export function Memory() {
 
         <h3 class="section">What to free</h3>
         <Show when={wantsAdmin()}>
-          <AdminBanner>The ticked items marked Administrator are skipped until Monitor runs as administrator.</AdminBanner>
+          <AdminBanner>The ticked items marked Administrator are skipped until Taskman runs as administrator.</AdminBanner>
         </Show>
         <div class="group">
           <For each={KINDS}>
@@ -98,7 +98,7 @@ export function Memory() {
           <div class="opt">
             <span class="opt-text">
               <b>Free memory when it runs high</b>
-              <span>Runs the same choices as above while Monitor is open, minimized or in the tray.</span>
+              <span>Runs the same choices as above while Taskman is open, minimized or in the tray.</span>
             </span>
             <Switch on={settings.auto.enabled} set={(on) => setSettings('auto', 'enabled', on)} label="Free memory automatically" />
           </div>
@@ -125,7 +125,14 @@ export function Memory() {
             <Choice
               label="Shortest gap between automatic cleans"
               value={settings.auto.cooldownMinutes}
-              options={[[1, '1 min'], [5, '5 min'], [15, '15 min'], [30, '30 min']] as const}
+              options={
+                [
+                  [1, '1 min'],
+                  [5, '5 min'],
+                  [15, '15 min'],
+                  [30, '30 min'],
+                ] as const
+              }
               set={(v) => setSettings('auto', 'cooldownMinutes', v)}
             />
           </div>
