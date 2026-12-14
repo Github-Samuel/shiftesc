@@ -6,9 +6,9 @@
 
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-F0B44C?style=for-the-badge&labelColor=1B1E23)
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20Tauri%202-SolidJS-7FA6D9?style=for-the-badge&labelColor=1B1E23)
-![Status](https://img.shields.io/badge/Status-early%2C%20private-E5786C?style=for-the-badge&labelColor=1B1E23)
+![Licence](https://img.shields.io/badge/Licence-MIT-9FD47F?style=for-the-badge&labelColor=1B1E23)
 
-[**Benchmarks**](#benchmarks) · [**What it does**](#what-it-does) · [**Every feature**](#everything-it-does) · [**Status**](#status) · [**Build**](#build)
+[**Benchmarks**](#benchmarks) · [**What it does**](#what-it-does) · [**Every feature**](#everything-it-does) · [**Install**](#install) · [**Safety**](#safety) · [**Status**](#status) · [**Build**](#build)
 
 </div>
 
@@ -16,7 +16,7 @@
 
 Taskman is a task manager for Windows. It shows what is running and what it costs, like the built-in one, and it also frees memory, cleans junk files and browser data, finds what fills a disk, freezes background apps while you play, and controls what starts with Windows.
 
-It is one 9.2 MB exe. With its window open it uses about a fifth of the processor time Windows Task Manager does. Closed to the tray it has no window and no WebView, and uses almost nothing.
+It is one 9.2 MB exe, or a 3 MB installer. With its window open it uses about a fifth of the processor time Windows Task Manager does. Closed to the tray it has no window and no WebView, and uses almost nothing.
 
 ## Benchmarks
 
@@ -110,14 +110,42 @@ Startup apps from the registry and the Startup folders, with a switch each; turn
 | **Settings** | Dark, light or system theme · fast, normal and slow updates, and pause · keep on top · close to the tray · start with Windows · open where you left off · ask before ending a task · open instead of Task Manager · restart as administrator |
 | **Keys** | Ctrl+1 to Ctrl+7 switch tab · Ctrl+F filter · Ctrl+M free memory · Space pause · Enter details · Delete end what is selected · arrows, Home and End move through the list |
 
+## Install
+
+Download from [Releases](https://github.com/Github-Samuel/taskman/releases):
+
+- **`Taskman_x.y.z_x64-setup.exe`**: the installer. It installs for all users, into Program Files, and asks for administrator rights to do so.
+- **`Taskman_x.y.z_x64-portable.exe`**: the same app as one file. Run it from anywhere. "Open instead of Task Manager" is only offered by the installed copy.
+
+`SHA256SUMS.txt` lists the checksum of each file. The files are not code-signed yet, so Windows SmartScreen will warn the first time you run one.
+
+Needs Windows 10 or 11 with WebView2, which Windows 11 includes.
+
+## Safety
+
+Taskman ends processes, deletes files and can run as administrator, so the parts that can do damage are built to refuse first:
+
+- **Windows' own processes are off limits.** Ending or freezing a process Windows marks as critical is refused, as are the kernel's and Taskman itself.
+- **Game mode cannot leave apps frozen.** What it froze and the power plan it changed are written to disk while it is on. If Taskman crashes or is killed, the next start, or the crash handler itself, puts everything back.
+- **Deletes stay in known folders.** The junk cleaner deletes only from a fixed list of kinds, never follows links or junctions, and skips anything under a folder you marked "never delete". The disk-space page moves files to the Recycle Bin.
+- **Browser cleans never touch bookmarks or saved passwords.**
+- **Settings are saved in one step.** A crash or power cut mid-save leaves the old file, not half of a new one. A damaged file is set aside, not overwritten.
+- **The window can only show Taskman's own pages** and runs under a content security policy with no remote or inline script. Every command it can send is checked again on the Rust side.
+- **Nothing is started through a shell.** Uninstallers are started directly. As administrator, Taskman refuses to run an uninstall command that only your own account registered, or one whose path is ambiguous.
+- **Replacing Task Manager is only offered from Program Files**, where other programs cannot swap the file. If the app has moved, it corrects the entry at the next start, and the uninstaller gives Task Manager back before removing anything.
+- **No network use.** Taskman makes no connections. "Search online" hands a web search to your default browser.
+- **A log** of what failed while no window was open is kept at `%LOCALAPPDATA%\io.github.github-samuel.taskman\logs\taskman.log`.
+
+Running any program as administrator from a folder other programs can write to is a risk Taskman cannot remove. Use the installer if you plan to use the administrator features. To report a problem, see [SECURITY.md](SECURITY.md).
+
 ## Status
 
-Early, and private for now.
+Version 0.1.0. The first release.
 
-- **Not yet run on real data:** everything that needs administrator (standby and file-cache cleans, starting and stopping services, replacing Task Manager, scheduled-task startup entries), the junk delete, the browser clean, uninstall, the scheduled junk clean and Windows notifications from alerts.
+- **Tested on one machine.** Windows 11, one PC. The automated tests cover the cleaners, the process actions, settings and the installer hooks on temporary folders, not on real profiles.
+- **Not yet run on real data:** the standby and file-cache memory cleans, starting and stopping services, replacing Task Manager, scheduled-task startup entries, the junk delete, the browser clean, uninstall, the scheduled junk clean and Windows notifications from alerts.
 - **No per-app network use.** The details panel lists a process's connections instead.
-- **No installer, no code signing, no licence yet.**
-- **Naming:** the app is called Taskman here, but the window still says Monitor and the binary is still `helm-monitor.exe`.
+- **Not code-signed.**
 
 ## Build
 
@@ -125,18 +153,36 @@ Needs Rust, Node with pnpm, and WebView2 (part of Windows 11).
 
 ```powershell
 pnpm install
-.\build.ps1 monitor          # release build -> target\release\helm-monitor.exe
+.\build.ps1 monitor          # release build -> target\release\taskman.exe
 .\build.ps1 monitor -Dev     # run with hot reload
 ```
 
-`build.ps1` targets the GNU Rust toolchain with WinLibs MinGW on PATH, and caps cargo at 8 jobs. Always build the release exe through it: a plain `cargo build --release` produces an exe that points at the dev server.
+`build.ps1` targets the GNU Rust toolchain with WinLibs MinGW on PATH, and caps cargo at 8 jobs. Always build the release exe through it: a plain `cargo build --release` produces an exe that points at the dev server. `pnpm --dir apps/monitor tauri build` also makes the installer.
+
+The checks CI runs on every push:
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy -p taskman --all-targets -- -D warnings
+cargo test -p taskman
+pnpm --dir apps/monitor exec tsc --noEmit
+pnpm --dir apps/monitor test
+pnpm format:check
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out and what a change needs.
 
 ## Layout
 
 | | |
 |---|---|
-| `apps/monitor` | Taskman. `src-tauri/src` is the Rust side (`procs.rs`, `gpu.rs`, `history.rs`, `clean.rs`, `junk.rs`, `browsers.rs`, `finder.rs`, `auto.rs`, `startup.rs`, `services.rs`), `src` is the SolidJS window. |
+| `apps/monitor/src-tauri/src` | Taskman's Rust side. `sampler.rs` reads the machine each interval (`procs.rs`, `gpu.rs`, `net.rs`), `history.rs` keeps the day of graphs, `clean.rs`, `junk.rs`, `browsers.rs`, `finder.rs` and `programs.rs` are the Cleaner, `auto.rs` is game mode, alerts and rules, `startup.rs` and `services.rs` are those tabs, `actions.rs` and `system.rs` are what is done to processes and to Windows, `windows.rs` is the window, mini monitor and tray, `store.rs` and `log.rs` are settings files and the log. |
+| `apps/monitor/src` | The SolidJS window: one file per tab in `tabs`, styles in `styles`, pure sorting and formatting in `rows.ts` and `format.ts` with their tests. |
 | `apps/files` | A file manager built on the same base. Earlier work, not covered by this README. |
 | `crates/common` | Rust shared by both apps. |
 | `shared` | Design tokens and base CSS shared by both apps. |
 | `tools/bench.ps1` | The benchmark script. |
+
+## Licence
+
+[MIT](LICENSE).
