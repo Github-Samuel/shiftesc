@@ -8,7 +8,7 @@
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20Tauri%202-SolidJS-7FA6D9?style=for-the-badge&labelColor=1B1E23)
 ![Status](https://img.shields.io/badge/Status-early%2C%20private-E5786C?style=for-the-badge&labelColor=1B1E23)
 
-[**Benchmarks**](#benchmarks) · [**What it does**](#what-it-does) · [**Status**](#status) · [**Build**](#build)
+[**Benchmarks**](#benchmarks) · [**What it does**](#what-it-does) · [**Every feature**](#everything-it-does) · [**Status**](#status) · [**Build**](#build)
 
 </div>
 
@@ -90,11 +90,25 @@ Game mode suspends the apps you pick, frees memory and can switch to the High pe
 
 Startup apps from the registry and the Startup folders, with a switch each; turning one off keeps it installed. Scheduled-task entries and startup impact show when Taskman runs as administrator. Services are listed with their state and start type.
 
-### Also
+### Everything it does
 
-- **Tray icon** with live processor, memory and graphics figures in its tooltip.
-- **Mini monitor**, a strip that stays on top of a game.
-- **Dark and light themes**, three update speeds, pause.
+<p align="center"><a href="docs/previews/features.webp"><img src="docs/previews/features.webp" alt="Every Taskman feature, grouped: Processes, Startup, Performance, Automation, Services, Cleaner and the tray, mini monitor and settings" width="960" /></a></p>
+
+| | |
+|---|---|
+| **Processes** | Folded by app or as a tree of what started what · processor, memory, graphics, disk, threads and PID columns you choose · sort by any column, filter by name or PID · end a process, a group or a whole tree · suspend and resume · priority · efficiency mode · details panel (command line, working folder, started by, graphics memory, open TCP connections) · show file location, properties, copy path or PID, search online · multi-select with Ctrl and Shift |
+| **Performance** | Processor with a graph per core · memory with page file · graphics card use, memory, temperature, fan and power draw · disk read and write · network down and up · the apps using each one most · live, 1 hour, 6 hour and 24 hour graphs · history recorded from the tray too · heaviest apps over the recorded time |
+| **Cleaner: memory** | Five kinds to free: memory apps hold but are not using, Windows' file cache, changes waiting to be saved, the least useful standby memory, all standby memory · free by itself when use passes a limit, with a minimum gap · apps the Cleaner leaves alone |
+| **Cleaner: junk files** | Temporary files, Windows temporary files, thumbnail cache, crash dumps and error reports, shader caches, old Windows logs, Windows Update downloads, update sharing cache, Recycle Bin · app caches for Discord, Steam, Spotify, Teams, Epic Games Launcher, Visual Studio Code and Slack · "What is it" on every kind · folders never to delete · clean weekly or when the drive runs low |
+| **Cleaner: browsers** | Chrome, Edge, Brave, Vivaldi, Opera, Opera GX and Firefox · cache, cookies, history and download list per browser · stay signed in to the sites you list · bookmarks and saved passwords never touched |
+| **Cleaner: disk space** | Folders by size for a drive or one folder · largest files · duplicate finder with a minimum size · deletes go to the Recycle Bin |
+| **Cleaner: programs** | Installed programs with sizes · search by name or publisher · uninstall |
+| **Automation** | Game mode: freeze chosen apps, free memory, switch to the High performance power plan, all undone when it ends · starts and ends with the games you list · alerts for processor, memory, one app and graphics card temperature, as Windows notifications · always run an app at a set priority · always keep an app in efficiency mode |
+| **Startup** | Entries from the registry, the Startup folders and scheduled tasks · a switch per app · startup impact (as administrator) · copy the command, show the file |
+| **Services** | Every service with state and start type · start, stop and restart · change how a service starts · filter, running only or all |
+| **Tray and mini monitor** | Tray icon with live figures in its tooltip · tray menu: open, mini monitor, free memory, game mode on or off, quit · mini monitor strip that stays on top |
+| **Settings** | Dark, light or system theme · fast, normal and slow updates, and pause · keep on top · close to the tray · start with Windows · open where you left off · ask before ending a task · open instead of Task Manager · restart as administrator |
+| **Keys** | Ctrl+1 to Ctrl+7 switch tab · Ctrl+F filter · Ctrl+M free memory · Space pause · Enter details · Delete end what is selected · arrows, Home and End move through the list |
 
 ## Status
 
